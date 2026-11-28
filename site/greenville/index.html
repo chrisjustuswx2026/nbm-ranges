@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="416";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="417";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -7322,7 +7322,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1795884869";
+(function(){ let wrap=null, fr=null; const CHATV="1795891737";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -13525,4 +13525,37 @@ body.cjb #swb .swbst button[aria-pressed="true"]{background:#F5B800!important;bo
 </style>
 <script>(function(){ const k=()=>{ const cj=/Chris Justus/i.test(document.title)||/cjwx/i.test((document.querySelector('img[alt="SDR Weather Intelligence"]')||{}).src||""); document.body&&document.body.classList.toggle("cjb",cj); }; k(); addEventListener("load",k); setTimeout(k,3000); setInterval(k,4000); })();</script>
 <style>html body .drow .dn small.rst{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;letter-spacing:.04em!important;font-size:10.5px!important;line-height:1.15;max-width:none}</style>
+<style>
+html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-shadow:0 1px 10px rgba(0,0,0,.28)}
+#next.nxcard .nxwin{margin:2px 0 0;font-size:15px;color:#B9C3DC;line-height:1.3}
+#next.nxcard .nxwin[hidden]{display:none}
+#next.nxcard .nxthen{border-top:1px solid rgba(255,255,255,.12)!important;margin-top:12px!important;padding-top:10px!important;position:relative}
+#next.nxcard .nxthen::before{content:"THEN";display:block;font:700 11px/1 var(--display);letter-spacing:.14em;color:#8A96B4;margin:0 0 6px}
+</style>
+<script>
+(function(){
+  const WET=/^(rain|more rain|light rain|showers|more showers|heavy rain|rain and storms|storms|a few storms|downpours)$/i;
+  const fmtH=d=>{ const h=d.getHours(); return h===0?"midnight":h===12?"noon":(h%12)+(h<12?" AM":" PM"); };
+  const amt=x=>{ if(!(x>=0.1)) return ""; if(x<1){ const q=Math.max(1,Math.round(x*4)); return q>=4?'about 1"':`about ${["","¼","½","¾"][q]}"`; } const h=Math.round(x*2)/2; return `about ${Math.floor(h)}${h%1?"½":""}"`; };
+  const dayOf=(c)=>{ c=String(c||"").toLowerCase(); const t=new Date(); t.setHours(12,0,0,0); if(/^(today|this )/.test(c)) return {d:t,night:false}; if(/^(tonight|overnight)/.test(c)) return {d:t,night:true};
+    if(/^tomorrow/.test(c)){ const d=new Date(+t+864e5); return {d,night:/night/.test(c)}; }
+    const W=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"], m=c.match(/^(sun|mon|tues|wednes|thurs|fri|satur)day/); if(m){ const k=W.findIndex(w=>w.startsWith(m[1])); for(let i=1;i<=7;i++){ const d=new Date(+t+i*864e5); if(d.getDay()===k) return {d,night:/night/.test(c)}; } } return null; };
+  const run=()=>{ const nx=document.getElementById("next"); if(!nx||!nx.classList.contains("nxcard")) return; const h2=nx.querySelector(".nxh2"), chip=nx.querySelector(".nxwhen"); if(!h2) return;
+    let w=nx.querySelector(".nxwin"); if(!w){ w=document.createElement("p"); w.className="nxwin"; w.hidden=true; h2.after(w); }
+    const raw=(h2.dataset.v417src!=null&&h2.textContent===h2.dataset.v417out)?h2.dataset.v417src:h2.textContent.trim();
+    let out=raw, win="";
+    try{ const D=(window.STRIPS&&STRIPS.days&&STRIPS.days())||[], H=(STRIPS.hours&&STRIPS.hours())||[], o=chip&&!chip.hidden?dayOf(chip.textContent):null;
+      if(o&&WET.test(raw)){ const ds=o.d.toDateString(), row=D.find(x=>x.date&&new Date(x.date).toDateString()===ds&&!x._syn)||D.find(x=>x.date&&new Date(x.date).toDateString()===ds);
+        const r=row?(row.rr&&row.rr[1]!=null?row.rr[1]/100:(row.qpf||0)):0, a=amt(r); if(a) out=`${raw}, ${a}`;
+        const lo=o.night?new Date(o.d).setHours(17):new Date(o.d).setHours(0), hi=o.night?new Date(o.d).setHours(31):new Date(o.d).setHours(24);
+        const hs=H.filter(x=>{ const t=+new Date(x.t); return t>=lo&&t<hi&&t>=Date.now()-36e5; }), pk=Math.max(0,...hs.map(x=>x.pop||0)), th=Math.max(40,pk-20), wet=hs.filter(x=>(x.pop||0)>=th);
+        if(wet.length&&pk>=40){ const a0=new Date(wet[0].t), b0=new Date(+new Date(wet[wet.length-1].t)+36e5); win=(b0-a0)>=18*36e5?"On and off through the day":`Mainly ${fmtH(a0)} to ${fmtH(b0)}`; } } }catch(e){}
+    if(h2.textContent!==out){ h2.dataset.v417src=raw; h2.dataset.v417out=out; h2.textContent=out; }
+    if(w.textContent!==win) w.textContent=win; w.hidden=!win;
+    const L=[nx.querySelector("#nx-notes"),nx.querySelector("#nxb")].filter(x=>x&&!x.hidden&&x.children.length&&x.offsetParent!==null);
+    nx.querySelectorAll(".nxthen").forEach(x=>{ if(x!==L[0]) x.classList.remove("nxthen"); }); if(L[0]) L[0].classList.add("nxthen"); };
+  const go=()=>{ const nx=document.getElementById("next"); if(!nx) return setTimeout(go,800); new MutationObserver(()=>{ clearTimeout(go._t); go._t=setTimeout(run,60); }).observe(nx,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","hidden"]}); run(); setInterval(run,5000); };
+  if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go();
+})();
+</script>
 </body></html>

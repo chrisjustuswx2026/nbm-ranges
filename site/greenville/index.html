@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="417";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="420";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -3264,7 +3264,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   const NEARBY = {
     stadium:[["Greer", 34.9387, -82.2271], ["Simpsonville", 34.7371, -82.2543], ["Mauldin", 34.7787, -82.3104], ["Travelers Rest", 34.9676, -82.4435], ["Fountain Inn", 34.6890, -82.1957], ["Taylors", 34.9204, -82.2965], ["Easley", 34.8298, -82.6015], ["Spartanburg", 34.9496, -81.9320], ["Anderson", 34.5034, -82.6501], ["Clemson", 34.6834, -82.8374], ["Pickens", 34.8835, -82.7071], ["Seneca", 34.6857, -82.9532], ["Laurens", 34.4990, -82.0143], ["Hendersonville", 35.3187, -82.4610], ["Brevard", 35.2334, -82.7343], ["Asheville", 35.5951, -82.5515], ["Gaffney", 35.0718, -81.6498], ["Toccoa", 34.5773, -83.3324]]
   };
-  if(window.__LOC){ Object.assign(VENUES.stadium,{ name:__LOC.name, la:__LOC.la, lo:__LOC.lo, st:__LOC.st||VENUES.stadium.st, sub:"Viewing another location" }); }
+  if(window.__LOC){ window.SDR_HOMEBASE=window.SDR_HOMEBASE||{la:VENUES.stadium.la,lo:VENUES.stadium.lo,name:VENUES.stadium.name}; Object.assign(VENUES.stadium,{ name:__LOC.name, la:__LOC.la, lo:__LOC.lo, st:__LOC.st||VENUES.stadium.st, sub:"Viewing another location" }); }
   let vkey = "stadium"; let events = VENUES.stadium.events.slice();
   function renderNow(o){ try{ if(o&&isFinite(+o.t)) window._OBS_T={t:Math.round(+o.t),at:Date.now()}; }catch(e){}
     const hot = o.wbgt !== null;
@@ -3603,13 +3603,14 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     // ---- smart strips: NWS hourly periods + the forecast grid, every hour the grid covers ----
     let grid=null; try{ grid=(await J(p.forecastGridData)).properties; }catch(e){}
     const gval = (name, t) => { const v=grid&&grid[name]&&grid[name].values; if(!v) return null; const ms=t.getTime(); for(const x of v){ const [st,dur]=x.validTime.split("/"); const t0=new Date(st).getTime(); const m=dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/); const h=(m?((+m[1]||0)*24+(+m[2]||0)):1)||1; if(ms>=t0 && ms<t0+h*3600000) return x.value; } return null; };
+    const gper = (name, t) => { const v=grid&&grid[name]&&grid[name].values; if(!v) return null; const ms=t.getTime(); for(const x of v){ const [st,dur]=x.validTime.split("/"); const t0=new Date(st).getTime(); const m=dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/); const h=(m?((+m[1]||0)*24+(+m[2]||0)):1)||1; if(ms>=t0 && ms<t0+h*3600000) return x.value==null?null:x.value/h; } return null; };
     const gmax = (name, t0, t1, fn=Math.max) => { const v=grid&&grid[name]&&grid[name].values; if(!v) return null; let r=null; for(const x of v){ const [st,dur]=x.validTime.split("/"); const a=new Date(st).getTime(); if(a>=t0.getTime()&&a<t1.getTime()&&x.value!=null) r = r==null?x.value:fn(r,x.value); } return r; };
     const gsum = (name,t0,t1)=>{ const v=grid&&grid[name]&&grid[name].values; if(!v) return null; let r=0,any=false; for(const x of v){ const [st]=x.validTime.split("/"); const a=new Date(st).getTime(); if(a>=t0.getTime()&&a<t1.getTime()&&x.value!=null){ r+=x.value; any=true; } } return any?r:null; };
     const mmIn = mm => mm==null?null:mm/25.4, kmMi = km => km==null?null:km/1.609, cF = c => c==null?null:F(c);
     const allH = hourly.properties.periods.map(h=>{ const t=new Date(h.startTime); const rh=h.relativeHumidity&&h.relativeHumidity.value; const ap=cF(gval("apparentTemperature",t));
       return { t, temp:h.temperature, pop:h.probabilityOfPrecipitation.value||0, short:h.shortForecast, isDay:h.isDaytime, ico:STRIPS.ICOF(h.shortForecast,h.isDaytime),
         wind:h.windDirection+" "+h.windSpeed.replace(" mph",""), gust: gval("windGust",t)!=null?MPH(gval("windGust",t)):null, feel: ap!=null?ap:h.temperature, dew:cF(gval("dewpoint",t)), rh: rh!=null?rh:gval("relativeHumidity",t),
-        sky:gval("skyCover",t), qpf:mmIn(gval("quantitativePrecipitation",t)), snow:mmIn(gval("snowfallAmount",t)), ice:mmIn(gval("iceAccumulation",t)), thunder:gval("probabilityOfThunder",t), vis: gval("visibility",t)!=null?Math.round(kmMi(gval("visibility",t)/1000)*10)/10:null, hazard:"" }; });
+        sky:gval("skyCover",t), qpf:mmIn(gper("quantitativePrecipitation",t)), snow:mmIn(gper("snowfallAmount",t)), ice:mmIn(gper("iceAccumulation",t)), thunder:gval("probabilityOfThunder",t), vis: gval("visibility",t)!=null?Math.round(kmMi(gval("visibility",t)/1000)*10)/10:null, hazard:"" }; });
     try{ const om = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${SITE.lat}&longitude=${SITE.lon}&hourly=uv_index&daily=uv_index_max&timezone=America%2FNew_York&forecast_days=8`)).json();
       const key = t => { const y=t.getFullYear(), mo=String(t.getMonth()+1).padStart(2,"0"), d=String(t.getDate()).padStart(2,"0"), h=String(t.getHours()).padStart(2,"0"); return `${y}-${mo}-${d}T${h}:00`; };
       const hmap = {}; om.hourly.time.forEach((t,i)=>hmap[t]=om.hourly.uv_index[i]); allH.forEach(h=>{ const u=hmap[key(h.t)]; if(u!=null) h.uv=u; });
@@ -5359,7 +5360,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
   const S = (f,i)=>{ const a=T&&T[f]; if(!a) return null; const v=a[r]&&a[r][c]&&a[r][c][i]; return (v==null||v===-999)?null:v; };
   const R = (f,i)=>{ const a=T&&T[f]; if(!a) return f==="rain"?null:[0,0,0]; const v=a[r]&&a[r][c]&&a[r][c][i]; return (!v||v[0]<0)?null:v; };
   const DIRS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
-  function attach(x,i){ if(x&&x._syn) return x; x.rr=R("rain",i);
+  function attach(x,i){ if(x&&x._syn){ try{ if(x._rest&&!x.rr&&(+x.qpf||0)>=0.01){ const R0=R("rain",i), q0=+((x._orig||{}).qpf)||0; if(R0&&R0[2]>0){ const k=q0>0?Math.min(1,x.qpf/q0):1; x.rr=R0.map(v=>Math.round(v*k)); } } }catch(e){} return x; } x.rr=R("rain",i);
     if(x.rr&&x.qpf!=null&&x.date&&(+new Date(x.date)+(x.d==="TONIGHT"?6:12)*3600e3-Date.now())<36*3600e3){ const L=Math.round(x.qpf*100), m=x.rr[1];
       if(L<=0) x.rr=[0,0,Math.min(x.rr[2],m>0?Math.round(x.rr[2]*0.25):0)];
       else if(m>0){ const k=L/m; x.rr=[Math.min(L,Math.round(x.rr[0]*Math.min(k,1))),L,Math.max(L,Math.round(x.rr[2]*Math.min(k,1)))]; } else x.rr=[0,L,Math.max(L,x.rr[2])];
@@ -6250,7 +6251,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
   if(0) window.addEventListener("beforeprint",()=>{ const x=document.querySelector(".bdx"); if(!x) return; x.style.width="750px"; x.classList.add("wide","printing"); x.querySelectorAll(".bsheet").forEach(el=>{ el.style.zoom=""; el.style.transform=""; void el.offsetHeight; const h=el.getBoundingClientRect().height, k=Math.min(1,960/Math.max(1,h)); el.style.transformOrigin="top center"; el.style.transform=`scale(${k})`; el.style.marginBottom=`${-(1-k)*h}px`; }); });
   if(0) window.addEventListener("afterprint",()=>{ const x=document.querySelector(".bdx"); if(!x) return; x.style.width=""; x.querySelectorAll(".bsheet").forEach(el=>{ el.style.zoom=""; el.style.transform=""; el.style.marginBottom=""; }); });
   function keyDay(D){ const now=new Date(), pp=x=>Math.max(x.pp||0,x.ppN||0); let big=null;
-    D.slice(0,7).forEach((x,i)=>{ const r=x.rr?x.rr[1]:Math.round((x.qpf||0)*100), sc=(x.snowP||0)>=40?90:(x.thunder||0)>=40?80:r>=100?75+r/20:(x.lo!=null&&x.lo<=32&&now.getMonth()>=8)?60:(x.gust||0)>=40?65:(x.hi||0)>=95?55:pp(x)>=60?40:0; if(sc&&(!big||sc>big.sc)) big={x,i,sc}; }); if(big&&big.i>=3&&big.sc<90){ for(let i=0;i<2&&i<D.length;i++){ const x=D[i], r=x.rr?x.rr[1]:Math.round((x.qpf||0)*100); if(pp(x)>=70&&r>=10){ big={x,i,sc:Math.max(41,(x.thunder||0)>=40?80:r>=100?75+r/20:41),near:1}; break; } } } return big; }
+    D.slice(0,7).forEach((x,i)=>{ const r=x.rr?x.rr[1]:Math.round((x.qpf||0)*100), sc=(x.snowP||0)>=40?90:(x.thunder||0)>=40?80:r>=100?75+r/20:(x.lo!=null&&x.lo<=32&&now.getMonth()>=8)?60:(x.gust||0)>=40?65:(x.hi||0)>=95?55:pp(x)>=60?40:0; let sc2=sc; if(window.SDR_SPCDAY){ const l=SDR_SPCDAY(x); x._spc=l; if(l>=1&&i<3){ const s2=86+3*l; if(s2>sc2) sc2=s2; } } if(sc2&&(!big||sc2>big.sc)) big={x,i,sc:sc2}; }); if(big&&big.i>=3&&big.sc<90){ for(let i=0;i<2&&i<D.length;i++){ const x=D[i], r=x.rr?x.rr[1]:Math.round((x.qpf||0)*100); if(pp(x)>=70&&r>=10){ big={x,i,sc:Math.max(41,(x.thunder||0)>=40?80:r>=100?75+r/20:41),near:1}; break; } } } return big; }
   const _h12=t=>{ const d=new Date(t); let a=d.getHours(); return a===0?"midnight":a===12?"noon":(a%12)+(a>=12?" PM":" AM"); };
   const _ax=t=>{ const a=new Date(t).getHours(); return a===0?"12A":a===12?"NOON":(a%12)+(a>=12?"P":"A"); };
   const _rain=x=>x.rr?x.rr[1]/100:(x.qpf||0);
@@ -6417,7 +6418,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
   function _smart(b,D,H,ki,kx,quiet,kName,hc,MD,s,city){ const dn=x=>x&&x.d==="TONIGHT"?(new Date().getHours()<14?"overnight":"tonight"):new Date(x.date).toLocaleDateString("en-US",{weekday:"long"}), pp=x=>Math.max(x.pp||0,x.ppN||0), rn=x=>x.rr?x.rr[1]/100:(x.qpf||0);
     const conf=kx&&kx.conf!=null?kx.conf:null, pk=hc?hc.pk:pp(kx||{}), r10=n=>Math.round(n/10)*10;
     const odds=p=>p>=80&&(conf==null||conf>=4)?"Plan on":p>=70?"Expect":p>=50?"Good chance of":"Leaning toward";
-    const kind=x=>((x.snowP||0)>=40||(window.SDR_PTYPE&&SDR_PTYPE(x)==="snow"&&pp(x)>=40)||(window.SDR_SNOWY&&SDR_SNOWY(x)))?"snow":(x.thunder||0)>=30?"storms":rn(x)>=1?"soaking rain":pp(x)>=40?"rain":"showers";
+    const kind=x=>(x._spc||0)>=1?"severe storms":((x.snowP||0)>=40||(window.SDR_PTYPE&&SDR_PTYPE(x)==="snow"&&pp(x)>=40)||(window.SDR_SNOWY&&SDR_SNOWY(x)))?"snow":(x.thunder||0)>=30?"storms":rn(x)>=1?"soaking rain":pp(x)>=40?"rain":"showers";
     const sec=[], wet=D.slice(0,7).map(x=>({x,v:rn(x)})).filter(o=>o.v>=0.05);
     if(quiet){ const nextWet=D.slice(1,10).find(x=>pp(x)>=30), hs=D.slice(0,5).map(x=>x.hi).filter(v=>v!=null), adj=h=>h>=88?"hot":h>=76?"warm":h>=60?"mild":"cool";
       const _wetNow=(()=>{ try{ const RN=window.RADAR_NEAR, H0=((window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[]).filter(h=>Math.abs(+new Date(h.t)-Date.now())<3*3600e3); return (RN&&!RN.none&&!RN.light&&RN.d<=10)||(window.OBS_WET&&OBS_WET.wet)||H0.some(h=>(h.pop||0)>=50); }catch(e){ return false; } })();
@@ -6435,7 +6436,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
       return {headline:head,subhead:sub,sections:sec}; }
     const k=kind(kx), part=hc&&hc.start?(()=>{ const h=+String(hc.start).replace(/\D.*$/,"")||0, pm=/PM/.test(hc.start); const H24=pm&&h!==12?h+12:h; const pm2=String(hc.win||"").match(/(\d{1,2}|noon|midnight)(?::\d\d)? ?(AM|PM)?\s*[–-]\s*(\d{1,2}|noon|midnight)(?::\d\d)? ?(AM|PM)?/i); if(pm2){ const t24=(n,ap)=>/noon/i.test(n)?12:/midnight/i.test(n)?24:(+n%12)+(/PM/i.test(ap||"")?12:0); const a0=t24(pm2[1],pm2[2]||pm2[4]), b0=t24(pm2[3],pm2[4]); if(((b0-a0+24)%24||24)>6) return ""; } return H24<12?"morning":H24<17?"afternoon":"evening"; })():"";
     const ok=t=>t&&!/checking|loading|…|\.\.\.|\bnow\b/i.test(t), nh0=(((document.getElementById("nx-h")||{}).textContent||"").trim()); const _DW=/\b(today|tonight|this (morning|afternoon|evening)|overnight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i, _kn=String(kName).toLowerCase(), _same=t=>{ const m=String(t||"").match(_DW); if(!m) return ki===0; const w=m[1].toLowerCase(); if(ki===0) return /^(today|tonight|this |overnight)/.test(w)||w===new Date().toLocaleDateString("en-US",{weekday:"long"}).toLowerCase(); return w===_kn||(w==="tomorrow"&&_kn==="tomorrow"); }; let head=ok(b.title)&&_same(b.title)?b.title:(ki===0&&ok(nh0))?nh0:`${cap(k)} ${kName}${part?" "+part:""}`;
-    const sub=`${odds(pk)} ${k} ${/^(today|tonight|tomorrow)$/i.test(kName)?kName.toLowerCase():kName}${hc&&hc.win?`, mainly ${hc.win}`:hc&&hc.start?` after ${hc.start}`:""}.${(kx.thunder||0)>=30?" Lightning is the main concern.":""}${ki>0&&D.slice(0,ki).every(x=>rn(x)<0.05&&pp(x)<30)?" Dry until then.":""}`;
+    let sub=`${odds(pk)} ${k} ${/^(today|tonight|tomorrow)$/i.test(kName)?kName.toLowerCase():kName}${hc&&hc.win?`, mainly ${hc.win}`:hc&&hc.start?` after ${hc.start}`:""}.${(kx.thunder||0)>=30?" Lightning is the main concern.":""}${ki>0&&D.slice(0,ki).every(x=>rn(x)<0.05&&pp(x)<30)?" Dry until then.":""}`;
     // v398: wet today but the bigger day is later: say what today does first (when it ends), then the bigger day
     let _today=null; if(ki>0){ try{ const now=Date.now(), dk=new Date().toDateString(), HT=(H||[]).filter(h=>new Date(h.t).toDateString()===dk&&+new Date(h.t)>=now-3600e3), wetH=HT.filter(h=>(h.pop||0)>=40), wn=window.SDR_WETNOW?SDR_WETNOW():"";
         if(wetH.length||wn){ const hm2=t=>{ const d=new Date(t), h=d.getHours(); return h===12?"noon":h===0?"midnight":(h%12)+" "+(h>=12?"PM":"AM"); };
@@ -6462,8 +6463,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     if(!im.length) im.push(ki>0?`Normal operations until ${kName}.`:`Plan around the wet hours; otherwise normal operations.`);
     sec.push({title:"IMPACTS",bullets:im.slice(0,2)});
     const ma=[]; if(conf!=null) ma.push(`Model agreement ${conf} of 5${conf>=4?": the models agree on the timing.":conf<=2?": expect this to change.":"."}`); if(kx.rr&&kx.rr[2]>kx.rr[0]) ma.push(`Rain range ${_in(kx.rr[0]/100)} to ${_in(kx.rr[2]/100)}, most likely ${_in(kx.rr[1]/100)}.`);
-    /* model agreement lives beside the chart */
-    return {headline:head,subhead:sub,sections:sec}; }
+    /* model agreement lives beside the chart */ if(kx&&(kx._spc||0)>=1&&window.SDR_SPCWORDS){ const W=SDR_SPCWORDS(kx,H,kName); head=W.head; sub=W.sub; sec.unshift({title:"SEVERE RISK",bullets:W.bullets,html:true}); } return {headline:head,subhead:sub,sections:sec}; }
   async function richDaily(b){ const tok=++_rdTok, b0=b; if(!window.STRIPS||!STRIPS.days) throw new Error("no data"); const D=STRIPS.days()||[], H=(STRIPS.hours&&STRIPS.hours())||[]; if(D.length<3) throw new Error("no days");
     const s=v(), city=cityName(), big=keyDay(D), quiet=!big||big.sc<40||(()=>{ const x=D[big.i]; return big.i>=2&&x&&!(Math.max(x.pp||0,x.ppN||0)>=30||(x.thunder||0)>=30||(x.snowP||0)>=40||(x.gust||0)>=40||(x.hi||0)>=95); })(), ki=quiet?0:big.i, kx=D[ki], kName=ki===0?(D[0].d==="TONIGHT"?(new Date().getHours()<14?"Overnight":"Tonight"):(new Date().getHours()>=17||(!quiet&&window.SDR_EVEWX&&SDR_EVEWX(D[0],H)))?"Tonight":"Today"):(ki===1&&D[0].d==="TONIGHT"&&new Date().getHours()<14)?"Today":(ki===1&&D[0].d!=="TONIGHT"?"Tomorrow":new Date(kx.date).toLocaleDateString("en-US",ki>=5?{weekday:"long",month:"short",day:"numeric"}:{weekday:"long"}));
     const bw0=(pane.querySelector(".brief")||pane).clientWidth, pw=window._bsPrintW||Math.max(300,Math.min(816,(bw0>200?bw0:Math.min(innerWidth,1200)-(innerWidth>900?120:24))-28)), wide=pw>=700, cw=Math.round(wide?pw*.6-40:pw-(pw<=520?24:36)), now=new Date(b.t||Date.now());
@@ -7322,7 +7322,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1795891737";
+(function(){ let wrap=null, fr=null; const CHATV="1795976072";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -10731,6 +10731,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   const KEY="sdr-sw2", esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   const load=()=>{ try{ const a=JSON.parse(localStorage.getItem(KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
   const save=a=>{ try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){} };
+  const home=()=>{ const H=window.SDR_HOMEBASE; if(H&&isFinite(+H.la)) return {la:+H.la,lo:+H.lo,name:H.name||""}; return venue(); };
   const venue=()=>{ try{ const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; if(isFinite(+v.la)) return {la:+v.la,lo:+v.lo,name:v.name||""}; }catch(e){} const L=window.__LOC; return L?{la:+L.la,lo:+L.lo,name:L.name}:{la:34.8526,lo:-82.394,name:"Greenville"}; };
   const r10=n=>Math.round(n/10)*10, H12=h=>h===0?"midnight":h===12?"noon":(h%12)+(h<12?" AM":" PM");
   const tfmt=d=>{ const h=d.getHours(), m=d.getMinutes(); return m?`${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`:H12(h); };
@@ -10867,7 +10868,8 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     return t&&p?`leans ${t.replace(" than normal","")} and ${p}`:t?`leans ${t}`:p?`leans ${p}`:"shows near-normal temperatures and rain"; };
   window.SDR_SWLONG={at:longAt,txt:leanTxt};
 
-  async function check(){ if(busy) return; busy=true; const v=venue(); let changed=false;
+  async function check(){ if(busy) return; busy=true; const v=home(); let changed=false;
+    try{ if(!localStorage.getItem("sdr-sw-pin418")){ EV.forEach(e=>{ if(!e.ll&&!e.place){ e.ll=[v.la,v.lo]; e.pn=v.name; e.n={}; e.h=[]; } }); localStorage.setItem("sdr-sw-pin418","1"); changed=true; } }catch(x){}
     for(const e of rows()){ const s=+new Date(e.start); if(s-Date.now()>16*864e5){ continue; }
       if(s-Date.now()>10*864e5){ let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll) ll=[v.la,v.lo];
         const L=await longAt(ll,s); const lean=L?`${L.T?L.T.c:"near"}/${L.P?L.P.c:"near"}`:null;
@@ -10875,7 +10877,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll) ll=[v.la,v.lo];
       const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
     if(changed) save(EV); render(); busy=false; }
-  function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; EV.push(Object.assign({id:Math.random().toString(36).slice(2,9)},x)); n++; }); save(EV); render(); check(); return n; }
+  function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); render(); check(); return n; }
   window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch};
 
   // ---------- v313 tell us your schedule any way you like: type it, say it, paste it, or upload a photo, screenshot, PDF, spreadsheet, Word doc or calendar file ----------
@@ -11194,7 +11196,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
         dayTab=`<div class="sec"><h2>THE FULL DAY · HOUR BY HOUR</h2><div class="dtw"><table class="dt"><thead><tr><th>Time</th><th>Sky</th><th>Temp</th>${feels?"<th>Feels</th>":""}<th>Rain</th><th>Wind</th><th>Gusts</th><th class="hu">Humidity</th></tr></thead><tbody>${DH.map(h=>{ const inE=h.t>=s-30*60e3&&h.t<en, p=r10(h.pop||0);
           return `<tr class="${inE?"ev":""}"><td>${hr(h.t)}</td><td>${sky([h])}</td><td><b>${Math.round(h.temp)}°</b></td>${feels?`<td>${h.feel!=null?Math.round(h.feel)+"°":""}</td>`:""}<td class="rn ${p>=50?"wet":p>=30?"mid":""}">${p}%${(h.qpf||0)>=0.01?`<span class="am"><i> · </i>${inch(h.qpf)}</span>`:""}</td><td>${h.wind!=null?`${dirW(h.wdir)} ${Math.round(h.wind)}`:""}</td><td class="${(h.gust||0)>=30?"wet":""}">${h.gust?Math.round(h.gust):""}</td><td class="hu">${h.rh!=null?Math.round(h.rh/5)*5+"%":""}</td></tr>`; }).join("")}</tbody></table></div><p class="dtn">Shaded rows are your event. Wind and gusts in mph.${day&&day.rise?` Sunrise ${tf(day.rise)}, sunset ${tf(day.set)}.`:""}</p></div>`; } }
     // why
-    const why=[]; const place=e.place||v.name||"your area";
+    const why=[]; const place=e.place||e.pn||v.name||"your area";
     why.push(far?`The forecast for ${place} on ${new Date(s).toLocaleDateString("en-US",{weekday:"long"})}: ${day?`high ${Math.round(day.hi)}°, low ${Math.round(day.lo)}°, ${r10(day.pop)}% rain chance`:"still taking shape"}.`:`The hour-by-hour forecast for ${place} has a ${R.pop}% rain chance during your event${T.win||""}, with temperatures ${R.lo===R.hi?`near ${R.hi}°`:`from ${R.lo}° to ${R.hi}°`}.`);
     const h0=(e.h||[])[0]; if(h0&&h0.pop!==R.pop&&Math.abs(h0.pop-R.pop)>=10) why.push(`That's ${R.pop>h0.pop?"up":"down"} from ${h0.pop}% when we started watching on ${new Date(h0.t).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}.`); else if(h0) why.push(`That's held steady since we started watching on ${new Date(h0.t).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}.`);
     if(far&&window.SDR_SWLONG){ try{ const L=await SDR_SWLONG.at(ll,s); if(L) why.push(`The ${L.lab} outlook ${SDR_SWLONG.txt(L)} for that stretch.`); }catch(x){} why.push("At a week or more out, details can still shift. We'll update you as it gets closer."); }
@@ -11240,7 +11242,7 @@ ${dayTab}
     const pc=x=>x&&x.c!=="near"?` (${Math.round(x.pr/10)*10}%)`:"";
     const key=L?(L.lab==="6–10 day"?"610":"814"):null; const C=MD&&MD.cpc;
     const map=(k,kind,title,x)=>{ try{ const F=C&&C[k]; if(!F||!F.length||!window.SDR_BMAP||!window.MRX) return ""; const [la,lo]=ll; const bx=[lo-11,la-6.5,lo+11,la+6.5];
-      return `<div class="lr"><h3>${title}</h3><div class="mp">${SDR_BMAP(bx,520,360,[{features:F,style:f=>({fill:MRX.cpcCol(f,kind),stroke:"none",fo:.85})}],{points:[{lo,la,fill:"#F28C28",r:7,label:(e.place||v.name||"YOU").split(",")[0].toUpperCase()}],cities:true,title:title,sub:L?L.lab.toUpperCase()+" OUTLOOK":""})}</div><p><b>${word(x,kind)}</b>${pc(x)}</p></div>`; }catch(z){ return ""; } };
+      return `<div class="lr"><h3>${title}</h3><div class="mp">${SDR_BMAP(bx,520,360,[{features:F,style:f=>({fill:MRX.cpcCol(f,kind),stroke:"none",fo:.85})}],{points:[{lo,la,fill:"#F28C28",r:7,label:(e.place||e.pn||v.name||"YOU").split(",")[0].toUpperCase()}],cities:true,title:title,sub:L?L.lab.toUpperCase()+" OUTLOOK":""})}</div><p><b>${word(x,kind)}</b>${pc(x)}</p></div>`; }catch(z){ return ""; } };
     const maps=key?map("t"+key,"t",`TEMPERATURE`,L.T)+map("p"+key,"p",`RAIN`,L.P):"";
     const head=`Early look for ${e.name}`, early=day?`Right now the long-range models show a high near ${Math.round(day.hi)}° and a ${Math.round(day.pop/10)*10}% rain chance.`:"", sub=L?`${early?early+" ":""}The ${L.lab} outlook ${SDR_SWLONG.txt(L)}. It's early; expect this to change.`:early?`${early} It's early; expect this to change.`:"It's still too early to say much. Our first look comes about 16 days out.";
     // two long-range models side by side (the European and the American), so the early look says how much they agree
@@ -13387,7 +13389,7 @@ window.SDR_CHARTFOCUS=function(c,k){ try{ if(!c) return; const sc=c.querySelecto
         t._add=true; return [t].concat(D); }
       if(hr>=11&&+day0===+today&&d0.d!=="TONIGHT"){ const mid=new Date(now); mid.setHours(24,0,0,0); const H=win(+now-1800e3,+mid); if(H.length<2) return D; const f=fromH(H);
         const r=Object.assign({},d0,{ hi:f.T.length?Math.max(...f.T):d0.hi, pp:f.pop, ppN:d0.ppN, ico:f.ico, short:f.short||d0.short, wind:f.wind||d0.wind, gust:f.gust, thunder:f.thunder, storm:f.storm,
-          qpf:f.q>0?+f.q.toFixed(2):0, rr:null, snow:f.sn>0?+f.sn.toFixed(1):0, sr:f.sn>=0.1?[Math.round(f.sn*70),Math.round(f.sn*100),Math.round(f.sn*140)]:null, srSrc:"hourly", _rest:true, _syn:true, _orig:d0 });
+          qpf:f.q>0?+f.q.toFixed(2):0, rr:(()=>{ try{ const R=d0.rr||null, q0=+d0.qpf||0; if(!R||!(f.q>=0.01)) return null; const k=q0>0?Math.min(1,f.q/q0):1; const o=R.map(v=>Math.round(v*k)); return o[2]>0?o:null; }catch(e){ return null; } })(), snow:f.sn>0?+f.sn.toFixed(1):0, sr:f.sn>=0.1?[Math.round(f.sn*70),Math.round(f.sn*100),Math.round(f.sn*140)]:null, srSrc:"hourly", _rest:true, _syn:true, _orig:d0 });
         return [r].concat(D.slice(1)); }
       return D; }catch(e){ return D; } };
   window.SDR_SYNTONIGHT=syn; STRIPS.setDays=function(d){ return prev.call(this,syn(d)); };
@@ -13555,6 +13557,85 @@ html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-sha
     const L=[nx.querySelector("#nx-notes"),nx.querySelector("#nxb")].filter(x=>x&&!x.hidden&&x.children.length&&x.offsetParent!==null);
     nx.querySelectorAll(".nxthen").forEach(x=>{ if(x!==L[0]) x.classList.remove("nxthen"); }); if(L[0]) L[0].classList.add("nxthen"); };
   const go=()=>{ const nx=document.getElementById("next"); if(!nx) return setTimeout(go,800); new MutationObserver(()=>{ clearTimeout(go._t); go._t=setTimeout(run,60); }).observe(nx,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","hidden"]}); run(); setInterval(run,5000); };
+  if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go();
+})();
+</script>
+<script>
+/* v418: home is set before any "?place=" switch; if the page never switched, home is the venue as loaded */
+(function(){ try{ if(!window.SDR_HOMEBASE&&window.DASH&&DASH.venue){ const v=DASH.venue(); if(v&&isFinite(+v.la)&&!window.__LOC) window.SDR_HOMEBASE={la:+v.la,lo:+v.lo,name:v.name}; } }catch(e){} })();
+/* v418: day view. The temperature tile was folded away in v402, so a wet day had no way to the temperature chart. FEELS LIKE now opens it;
+   tonight's WIND CHILL tile opens the wind chill chart. */
+(function(){ const fix=()=>{ document.querySelectorAll(".dexp:not([data-v418])").forEach(d=>{ d.setAttribute("data-v418","1");
+    const f=d.querySelector('.sts[data-dxm] .st[data-chart="feel"]'); if(f&&d.querySelector('.dchart[data-k="temp"]')){ f.dataset.chart="temp"; f.setAttribute("data-v418t","1"); f.title="Temperature hour by hour"; }
+    const wc=d.querySelector(".sts .st[data-wc]"); if(wc&&!wc.dataset.chart&&d.querySelector('.dchart[data-k="feel"]')) wc.dataset.chart="feel"; }); };
+  const go=()=>{ const ds=document.getElementById("days")||document.body; new MutationObserver(fix).observe(ds,{childList:true,subtree:true}); fix(); };
+  if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go(); })();
+</script>
+<style>
+html body .dexp .sts[data-dxm] .st[data-chart]::after{display:block!important;top:auto!important;bottom:7px!important;right:8px!important;width:13px!important;height:13px!important;opacity:.9}
+html body .dexp .sts[data-dxm] .st.dxm::after{display:none!important}
+html body .dexp .sts .st[data-v418t]{display:grid!important}
+</style>
+<script>
+/* v419: the severe outlook level (1-5) over the client for day 1, 2 and 3, kept fresh for the daily briefing */
+(function(){ const R={TSTM:0,MRGL:1,SLGT:2,ENH:3,MDT:4,HIGH:5}, N=["","marginal","slight","enhanced","moderate","high"];
+  const inR=(x,y,r)=>{ let o=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) o=!o; } return o; };
+  const polys=g=>!g?[]:g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];
+  const at=(fs,la,lo)=>Math.max(0,...(fs||[]).filter(f=>polys(f.geometry).some(p=>inR(lo,la,p[0])&&!p.slice(1).some(h=>inR(lo,la,h)))).map(f=>R[String((f.properties||{}).LABEL||"").toUpperCase()]||0));
+  let L=[0,0,0]; window.SDR_SPCLVL=()=>L.slice();
+  /* the threat outlooks (tornado / wind / hail odds within 25 miles, and the hatched "significant" areas) for day 1 and 2 */
+  let T=[{},{},{}]; const pr=(fs,la,lo)=>Math.max(0,...(fs||[]).filter(f=>polys(f.geometry).some(p=>inR(lo,la,p[0])&&!p.slice(1).some(h=>inR(lo,la,h)))).map(f=>{ const x=String((f.properties||{}).LABEL||(f.properties||{}).label||""); if(/SIGN/i.test(x)) return 0; const n=parseFloat(x); return isFinite(n)?(n<1?Math.round(n*100):n):0; }));
+  const sg=(fs,la,lo)=>(fs||[]).some(f=>polys(f.geometry).some(p=>inR(lo,la,p[0]))&&/SIGN/i.test(String((f.properties||{}).LABEL||(f.properties||{}).label||"")));
+  const gj=async u=>{ try{ const r=await fetch(u); if(!r.ok) return []; return (await r.json()).features||[]; }catch(e){ return []; } };
+  const probs=async(la,lo)=>{ const U="https://www.spc.noaa.gov/products/outlook/"; const out=[{},{},{}];
+    await Promise.all([1,2].map(async d=>{ const [t,w,h,st,sw,sh]=await Promise.all(["torn","wind","hail","sigtorn","sigwind","sighail"].map(k=>gj(`${U}day${d}otlk_${k}.lyr.geojson`)));
+      out[d-1]={torn:pr(t,la,lo),wind:pr(w,la,lo),hail:pr(h,la,lo),sigT:sg(st,la,lo)||sg(t,la,lo),sigW:sg(sw,la,lo)||sg(w,la,lo),sigH:sg(sh,la,lo)||sg(h,la,lo),ok:!!(t.length||w.length||h.length)}; }));
+    return out; };
+  window.SDR_SPCTHREATS=()=>T.slice();
+  const run=async()=>{ try{ if(!window.MAPDATA) return; const D=await MAPDATA(), v=(window.SDR_HOME&&SDR_HOME())||{}; const la=+v.la, lo=+v.lo; if(!isFinite(la)) return; const S=D.spc||[]; L=[0,1,2].map(i=>at(S[i],la,lo)); if(L[0]||L[1]) T=await probs(la,lo); }catch(e){} };
+  window.SDR_SPCRUN=run; run(); setTimeout(run,8000); setInterval(run,15*60e3);
+  window.SDR_SPCDAY=x=>{ try{ const t=new Date(); t.setHours(0,0,0,0); const d=new Date(x.date); d.setHours(0,0,0,0); let k=Math.round((d-t)/864e5); if(x.d==="TONIGHT"&&k<0) k=0; return k>=0&&k<=2?L[k]:0; }catch(e){ return 0; } };
+  window.SDR_SPCWORDS=(x,H,kName)=>{ const l=x._spc, nm=/^(today|tonight|tomorrow|overnight)$/i.test(kName)?kName.toLowerCase():kName;
+    const ds=new Date(x.date).toDateString(), hs=(H||[]).filter(h=>new Date(h.t).toDateString()===ds||(x.d==="TONIGHT"&&+new Date(h.t)>=Date.now()&&+new Date(h.t)<Date.now()+15*3600e3)), pk=Math.max(0,...hs.map(h=>h.thunder||0)), st=hs.filter(h=>(h.thunder||0)>=Math.max(15,pk*.6));
+    const f=d=>{ const h=d.getHours(); return h===0?"midnight":h===12?"noon":(h%12)+(h<12?" AM":" PM"); }, when=st.length?` ${f(new Date(st[0].t))} to ${f(new Date(+new Date(st[st.length-1].t)+36e5))}`:"";
+    const ws=l>=3?"Several storms could be severe":l===2?"A few storms could turn severe":"An isolated strong to severe storm is possible";
+    const t0=new Date(); t0.setHours(0,0,0,0); const dd=new Date(x.date); dd.setHours(0,0,0,0); const k=x.d==="TONIGHT"?0:Math.round((dd-t0)/864e5), P=(window.SDR_SPCTHREATS&&SDR_SPCTHREATS()[k])||{};
+    const th=[]; // [odds, words]
+    if(P.wind>=5) th.push([P.wind+(P.sigW?20:0), (P.wind>=45?"Widespread damaging winds":P.wind>=30?"Damaging winds likely":P.wind>=15?"Scattered damaging wind gusts":"An isolated damaging wind gust")+(P.sigW?", some 75 mph or stronger":"")]);
+    if(P.hail>=5) th.push([P.hail+(P.sigH?20:0), (P.hail>=30?"Large hail likely":P.hail>=15?"Scattered large hail":"Isolated large hail")+(P.sigH?", some 2 inches or larger":"")]);
+    if(P.torn>=2) th.push([P.torn*3+(P.sigT?30:0), (P.torn>=15?"Tornadoes likely":P.torn>=10?"Several tornadoes possible":P.torn>=5?"A few tornadoes possible":"A brief tornado is possible")+(P.sigT?", some could be strong":"")]);
+    th.sort((a,b)=>b[0]-a[0]); const T2=th.map(z=>z[1]), lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
+    const thr=T2.length?`Main threat${T2.length>1?"s":""}: ${T2.length===1?lc(T2[0]):(T2.some(t=>/,/.test(t))?T2.slice(0,-1).map(lc).join("; ")+"; and "+lc(T2[T2.length-1]):T2.slice(0,-1).map(lc).join(", ")+" and "+lc(T2[T2.length-1]))}.`:(k>=2?"The specific threats get spelled out as the day gets closer.":"");
+    return { head:`Level ${l} of 5 severe risk ${nm}`, sub:`${ws}${when?`, mainly${when}`:""}.${thr?" "+thr:""}`,
+      bullets:[`<b>Level ${l} of 5 (${N[l]}).</b> ${ws} ${nm}.`, when?`<b>Most likely:</b>${when}.`:""].concat(T2.map(t=>`<b>${t}.</b>`)).concat(["Have a way to get warnings, and know where you'd shelter. Bring in loose items and plan outdoor work around the storms."]).filter(Boolean) }; };
+})();
+</script>
+<style>
+html body #nowx .nxdrop{margin:8px 0 0;border-radius:12px;background:rgba(10,20,40,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);overflow:hidden}
+html body #nowx .nxdrop button{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;width:100%;padding:11px 12px;cursor:pointer;border-top:1px solid rgba(255,255,255,.08)}
+html body #nowx .nxdrop button:first-child{border-top:0}
+html body #nowx .nxdrop i{flex:none;width:10px;height:10px;border-radius:3px;margin-top:5px}
+html body #nowx .nxdrop span{flex:1;min-width:0}
+html body #nowx .nxdrop b{display:block;font:600 16px/1.2 var(--body);color:#fff}
+html body #nowx .nxdrop small{display:block;font:500 13px/1.3 var(--body);color:#C9D2E6;margin-top:2px}
+html body #nowx .nxdrop p{margin:4px 0 0;font:400 13.5px/1.35 var(--body);color:#AEB9D2}
+html body #nowx .nxdrop em{flex:none;font-style:normal;font:600 13px/1 var(--body);color:#8FC3FF;margin-top:3px;white-space:nowrap}
+html body #nowx .nxbar.open .nxchev{transform:rotate(90deg)}
+html body #nowx .nxbar .nxchev{transition:transform .15s}
+</style>
+<script>
+(function(){ let open=false;
+  const what=a=>{ try{ const P=a.properties||{}, d=String(P.description||""); let m=d.match(/\*\s*WHAT\.\.\.([\s\S]*?)(?=\n\s*\n|\*\s*[A-Z ]+\.\.\.|$)/); let t=m?m[1]:(P.headline||d); t=t.replace(/\s+/g," ").trim(); const s=t.match(/^.*?[.!](\s|$)/); t=s?s[0].trim():t; t=t.charAt(0).toUpperCase()+t.slice(1).toLowerCase().replace(/\bmph\b/g,"mph"); return t.length>130?t.slice(0,127).replace(/\s\S*$/,"")+"…":t; }catch(e){ return ""; } };
+  const multi=()=>{ const st=document.getElementById("status"); return !!(st&&st.classList.contains("multi")); };
+  const paint=()=>{ const nw=document.getElementById("nowx"), bar=nw&&nw.querySelector(".nxbar"); if(!bar) return; let dd=nw.querySelector(".nxdrop");
+    if(!open||!multi()){ if(dd) dd.remove(); bar.classList.remove("open"); bar.setAttribute("aria-expanded","false"); return; }
+    const L=(window.SDR_MULTI&&SDR_MULTI.items())||[]; const html=L.map(x=>{ const a=x.k>=0?(window.ALERTS||[])[x.k]:null, w=a?what(a):"";
+      return `<button type="button" data-k="${x.k}"><i style="background:${x.col}"></i><span><b>${x.h}</b><small>${x.s}</small>${w?`<p>${w.replace(/</g,"&lt;")}</p>`:""}</span><em>${x.k>=0?"Details ›":x.k===-4?"Radar ›":"›"}</em></button>`; }).join("");
+    if(!dd){ dd=document.createElement("div"); dd.className="nxdrop"; bar.after(dd); }
+    if(dd.dataset.h!==html){ dd.dataset.h=html; dd.innerHTML=html; } bar.classList.add("open"); bar.setAttribute("aria-expanded","true"); };
+  document.addEventListener("click",e=>{ const bar=e.target.closest("#nowx .nxbar"); if(bar&&multi()){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open=!open; paint(); return; }
+    const it=e.target.closest("#nowx .nxdrop button"); if(it){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); const li=document.querySelector(`#stMulti li[data-k="${it.dataset.k}"]`); if(li) li.click(); } },true);
+  const go=()=>{ const nw=document.getElementById("nowx"); if(!nw) return setTimeout(go,800); new MutationObserver(()=>{ if(open&&!nw.querySelector(".nxdrop")) paint(); }).observe(nw,{childList:true,subtree:true}); setInterval(()=>{ if(open) paint(); },3000); };
   if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go();
 })();
 </script>

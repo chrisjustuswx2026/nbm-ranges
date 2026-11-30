@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="425";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="426";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -7336,7 +7336,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796072809";
+(function(){ let wrap=null, fr=null; const CHATV="1796079287";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -13255,7 +13255,7 @@ html body #nowx .nxpill.nxvis svg{background:none!important;color:#F5C842!import
       bead(g.x,d,age); } }
   const _frame=frame; frame=function(t){ _frame(t); try{ drops(t); }catch(e){} };
   let raf=0, last=0, run=false, T0=performance.now();
-  const onScreen=()=>!document.hidden&&box.offsetParent!==null&&scrollY<H+80&&getComputedStyle(box).display!=="none";
+  const onScreen=()=>!document.hidden&&!document.body.classList.contains("rfull-on")&&box.offsetParent!==null&&scrollY<H+80&&getComputedStyle(box).display!=="none";
   function loop(now){ raf=0; if(!run) return; if(now-last>=15){ last=now; frame((now-T0)/1000); } raf=requestAnimationFrame(loop); }
   function still(){ try{ frame(RM?4:(performance.now()-T0)/1000); }catch(e){} }
   function check(){ const want=!RM&&onScreen(); if(want&&!run){ run=true; if(!raf) raf=requestAnimationFrame(loop); } else if(!want&&run){ run=false; } }
@@ -13680,4 +13680,20 @@ html body #nowx .nxbar .nxchev{transition:transform .15s}
 #status #stMore[hidden]{display:none}
 </style>
 <style>.camcard img.pan{aspect-ratio:auto;object-fit:contain;min-height:60px}.camcard .cs a{color:#8FC3FF;text-decoration:none;font-weight:600}</style>
+<style id="sdr-426">
+html body .radar.rfull>.ph,html body .radar.rfull>.rtools,html body .radar.rfull>.foot,html body .radar.rfull .rplq,html body .radar.rfull .leaflet-control-zoom a,html body .radar.rfull .rbell,html body .radar.rfull .rctl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body .radar.rfull>.ph{background:#0B1730!important;box-shadow:0 2px 12px rgba(0,0,0,.35)!important;border-bottom:1px solid rgba(255,255,255,.08)!important}
+html body .radar.rfull>.ph #rmode,html body .radar.rfull>.ph .rzv{background:#16244A!important}
+html body .radar.rfull>.rtools,html body .radar.rfull>.foot{background:#0B1730!important}
+html body .radar.rfull .leaflet-control-zoom a,html body .radar.rfull .rbell,html body .radar.rfull .rctl,html body .radar.rfull .rplq{background:#0B1730!important}
+html body .radar.rfull>.rtools{flex-direction:column!important;flex-wrap:nowrap!important;overflow:visible!important;padding:4px 0!important}
+html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:normal!important;padding:5px 12px!important;row-gap:6px}
+@media (min-width:760px){ html body .radar.rfull>.rtools{flex-direction:row!important;flex-wrap:wrap!important} }
+</style>
+<script>
+/* v426: never re-measure the map more than twice a second (the full-screen view on iPhone can report many small size changes) */
+(function(){ const go=()=>{ const m=window.SDR_RMAP; if(!m||m._v426) return setTimeout(go,1000); m._v426=1; const inv=m.invalidateSize.bind(m); let last=0, t=null;
+  m.invalidateSize=function(o){ const now=Date.now(); if(now-last>=500){ last=now; return inv(o); } clearTimeout(t); t=setTimeout(()=>{ last=Date.now(); inv(o); },500-(now-last)); return m; }; };
+  go(); })();
+</script>
 </body></html>

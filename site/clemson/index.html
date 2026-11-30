@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="424";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="425";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -5682,7 +5682,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
   const SPCC={TSTM:"#C1E9C1",MRGL:"#7FC57F",SLGT:"#F6F67F",ENH:"#E6C27F",MDT:"#E67F7F",HIGH:"#FF7FFF"};
   let lay=null, cur="none";
   const bar=document.createElement("div"); bar.className="ovbar";
-  bar.innerHTML=`<label class="ovsel"><span class="k">MAP OVERLAY</span><select id="ovsel" aria-label="Map overlay"><option value="none">None</option><option value="cams">DOT cameras</option>
+  bar.innerHTML=`<label class="ovsel"><span class="k">MAP OVERLAY</span><select id="ovsel" aria-label="Map overlay"><option value="none">None</option><option value="cams">Cameras (road, river, buoy)</option>
     <optgroup label="Severe storms"><option value="spc1">Today</option><option value="spc2">Tomorrow</option><option value="spc3">Day 3</option><option value="spc48">Days 4–8</option></optgroup>
     <optgroup label="Rainfall"><option value="d1">Today</option><option value="d2">Tomorrow</option><option value="d3">Day 3</option><option value="d13">Next 3 days</option><option value="d15">Next 5 days</option><option value="d17">Next 7 days</option></optgroup>
     <option value="trop">Tropics</option></select></label><span class="ovnote" id="ovnote"></span>`;
@@ -7096,13 +7096,25 @@ window.SDR_CAMS = (function(){
   const CAMZ=8; const px=()=>{ const z=m.getZoom(), base=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?24:18; return Math.round(Math.min(base*2,base+(z-CAMZ)*4)); };
   const icon=()=>{ const n=px(); return L.divIcon({className:"sdr-cam",html:`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><rect x="2" y="6" width="11" height="9" rx="2" fill="#0E1A33" stroke="#9FD8C9" stroke-width="1.6"/><path d="M13 9l5-2.5v7L13 11z" fill="#9FD8C9"/></svg>`,iconSize:[n,n],iconAnchor:[n/2,n/2]}); };
   const idx=()=>IDX||(IDX=fetch(`${BASE()}/cameras/index.json`).then(r=>r.ok?r.json():[]).catch(()=>[]).then(j=>{ IDX=new Set(Array.isArray(j)?j:[]); return IDX; }));
+  // v425 water cameras (buoys + river gages): one national list, shown from zoom 5
+  const WZ=5; let WL=null; const wlist=()=>WL||(WL=fetch(`${BASE()}/cameras/water.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ WL=(j&&Array.isArray(j.cams))?j.cams:[]; return WL; }));
+  const wicon=c=>{ const n=Math.max(20,px()); return L.divIcon({className:"sdr-cam sdr-cam-"+(c.kind||"x"),html:c.kind==="buoy"
+      ?`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><circle cx="10" cy="10" r="8.6" fill="#0E1A33" stroke="#5EE0C8" stroke-width="1.6"/><path d="M8 4.5h4l-.7 7H8.7z" fill="#5EE0C8"/><path d="M4.2 13.6c1.3-1 2.6-1 3.9 0s2.6 1 3.9 0 2.6-1 3.9 0" fill="none" stroke="#5EE0C8" stroke-width="1.5" stroke-linecap="round"/></svg>`
+      :`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><circle cx="10" cy="10" r="8.6" fill="#0E1A33" stroke="#6BB8FF" stroke-width="1.6"/><path d="M10 4.2c2.2 2.8 3.6 4.8 3.6 6.6a3.6 3.6 0 0 1-7.2 0c0-1.8 1.4-3.8 3.6-6.6z" fill="#6BB8FF"/></svg>`,iconSize:[n,n],iconAnchor:[n/2,n/2]}); };
+  async function drawWater(){ const keepW=new Set(); if(!on||m.getZoom()<WZ) return keepW; const Lw=await wlist(); if(!on||m.getZoom()<WZ||!Lw.length) return keepW;
+    const b=m.getBounds().pad(.1), occ=new Set(), zc=m.getZoom(), cp=zc>=11?0:zc>=8?22:30;
+    Lw.forEach(c=>{ if(!b.contains([c.la,c.lo])) return; if(cp){ const p=m.latLngToContainerPoint([c.la,c.lo]), k=Math.round(p.x/cp)+"_"+Math.round(p.y/cp); if(occ.has(k)&&!MK[c.id]) return; occ.add(k); } keepW.add(c.id); if(MK[c.id]) return;
+      const mk=L.marker([c.la,c.lo],{icon:wicon(c),pane:"cams",keyboard:false}).addTo(G); MK[c.id]=mk; mk._w=c;
+      mk.bindPopup(()=>{ openId=c; clearInterval(timer); timer=setInterval(tick,(c.refresh||600)*1000); return card(c); },{maxWidth:420,className:"campop",autoPanPaddingTopLeft:[12,110],autoPanPaddingBottomRight:[12,140]});
+      mk.on("click",e=>{ L.DomEvent.stop(e); mk.openPopup(); }); mk.on("popupclose",()=>{ openId=null; clearInterval(timer); timer=null; }); });
+    return keepW; }
   const cell=k=>cells[k]||loading[k]||(loading[k]=fetch(`${BASE()}/cameras/${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ cells[k]=j||{cams:[]}; return cells[k]; }));
   // v107: nearest town on the card; no video attempt on streams that sit behind a login (NCDOT's do)
   const PUBLIC_VIDEO=/skyvdn\.com|tnsnapshots|tdot/i; const vidOk=c=>!!c.vid&&PUBLIC_VIDEO.test(c.vid);
   function nearTown(c){ const P=window.GEO_PLACES||[]; let b=null,bd=1e9; for(const [n,st,pop,la,lo] of P){ const d=Math.hypot((lo-c.lo)*Math.cos(c.la*Math.PI/180),la-c.la)*69; const sc=d-(pop>=25000?4:pop>=5000?2:0); if(d<=15&&sc<bd){ bd=sc; b=n; } } return b; }
   function card(c){ const u=()=>c.img+(c.img.includes("?")?"&":"?")+"_="+Date.now(); const town=nearTown(c);
-    const pic=`<img src="${u()}" alt="${c.name}" referrerpolicy="no-referrer" onerror="this.alt='Camera picture not available right now'">`;
-    const v=vidOk(c); const foot=v?`<span class="live"></span>Live video · ${c.attr||c.src||"State DOT"}`:`Live picture · refreshes every ${c.refresh||60} s · ${c.attr||c.src||"State DOT"}`;
+    const pic=`<img${c.kind==="buoy"?' class="pan"':""} src="${u()}" alt="${c.name}" referrerpolicy="no-referrer" onerror="this.alt='${c.kind==="buoy"?"No buoy picture right now (they shoot in daylight only)":"Camera picture not available right now"}'">`;
+    const v=vidOk(c); const foot=v?`<span class="live"></span>Live video · ${c.attr||c.src||"State DOT"}`:c.kind?`Latest picture · checks every ${Math.round((c.refresh||600)/60)} min · ${c.attr}${c.kind==="river"&&c.site?` · <a href="https://waterdata.usgs.gov/monitoring-location/${c.site}/" target="_blank" rel="noopener">River level ›</a>`:""}`:`Live picture · refreshes every ${c.refresh||60} s · ${c.attr||c.src||"State DOT"}`;
     const sub=[c.road,town?"near "+town:""].filter(Boolean).join(" · ");
     return `<div class="camcard">${v?`<video muted autoplay playsinline poster="${u()}"></video>`:pic}<div class="cn"><b>${c.name}</b>${sub?`<span>${sub}</span>`:""}</div><div class="cs" id="camfoot">${foot}</div></div>`; }
   // v98 live video (HLS): Safari plays it natively; everything else gets the hls.js player, loaded only when a video camera is opened.
@@ -7116,22 +7128,22 @@ window.SDR_CAMS = (function(){
   function stopVideo(){ if(hlsObj){ try{ hlsObj.destroy(); }catch(e){} hlsObj=null; } }
   function tick(){ const img=document.querySelector(".camcard img"); if(!img||openId==null){ clearInterval(timer); timer=null; return; } const c=openId; img.src=c.img+(c.img.includes("?")?"&":"?")+"_="+Date.now(); }
   const MK={};   // id -> marker, kept between redraws so an open picture never closes while you pan
-  async function draw(){ if(!on||m.getZoom()<CAMZ){ G.clearLayers(); for(const k in MK) delete MK[k]; return; } const I=await idx(); if(!I||!I.size) return; const b=m.getBounds().pad(.1), keep=new Set(); const occ=new Set(), zc=m.getZoom(), cellpx=zc>=12?0:zc>=10?24:36;
+  async function draw(){ if(!on){ G.clearLayers(); for(const k in MK) delete MK[k]; return; } const keepW=await drawWater(); if(m.getZoom()<CAMZ){ for(const id in MK){ if(!keepW.has(id)&&!(openId&&openId.id===id)){ G.removeLayer(MK[id]); delete MK[id]; } } return; } const I=await idx(); if(!I||!I.size) return; const b=m.getBounds().pad(.1), keep=new Set(); const occ=new Set(), zc=m.getZoom(), cellpx=zc>=12?0:zc>=10?24:36;
     const thin=c=>{ if(!cellpx) return true; const p=m.latLngToContainerPoint([c.la,c.lo]); const key=Math.round(p.x/cellpx)+"_"+Math.round(p.y/cellpx); if(occ.has(key)) return false; occ.add(key); return true; };
     for(let x=Math.floor(b.getWest());x<=Math.floor(b.getEast());x++) for(let y=Math.floor(b.getSouth());y<=Math.floor(b.getNorth());y++){ const k=x+"_"+y; if(!I.has(k)) continue; const J=await cell(k); if(!on||m.getZoom()<CAMZ) return;
       (J.cams||[]).forEach(c=>{ if(!b.contains([c.la,c.lo])) return; if(!thin(c)) return; keep.add(c.id); if(MK[c.id]) return; const mk=L.marker([c.la,c.lo],{icon:icon(),pane:"cams",keyboard:false}).addTo(G); MK[c.id]=mk;
-        mk.bindPopup(()=>{ openId=c; clearInterval(timer); timer=vidOk(c)?null:setInterval(tick,(c.refresh||60)*1000); return card(c); },{maxWidth:360,className:"campop"});
+        mk.bindPopup(()=>{ openId=c; clearInterval(timer); timer=vidOk(c)?null:setInterval(tick,(c.refresh||60)*1000); return card(c); },{maxWidth:360,className:"campop",autoPanPaddingTopLeft:[12,110],autoPanPaddingBottomRight:[12,140]});
         mk.on("click",e=>{ L.DomEvent.stop(e); mk.openPopup(); });
         mk.on("popupopen",()=>{ stopVideo(); if(vidOk(c)) playVideo(c); });
         mk.on("popupclose",()=>{ openId=null; clearInterval(timer); timer=null; stopVideo(); }); }); }
-    for(const id in MK){ if(!keep.has(id)&&!(openId&&openId.id===id)){ G.removeLayer(MK[id]); delete MK[id]; } } }
+    for(const id in MK){ if(!keep.has(id)&&!keepW.has(id)&&!(openId&&openId.id===id)){ G.removeLayer(MK[id]); delete MK[id]; } } }
   let t=null; const sched=()=>{ clearTimeout(t); t=setTimeout(draw,200); };
   m.on("moveend zoomend",sched); m.on("zoomend",()=>{ const ic=icon(); for(const id in MK) MK[id].setIcon(ic); }); G.addTo(m);
   function set(v){ on=!!v; try{ localStorage.setItem("sdr-cams",on?"1":"0"); }catch(e){} const b=document.getElementById("camtog"); if(b) b.setAttribute("aria-pressed",on);
-    const n=document.getElementById("camnote"); if(n) n.textContent=on?(m.getZoom()<CAMZ?"Zoom in to see cameras":""):""; draw(); }
+    const n=document.getElementById("camnote"); if(n) n.textContent=on?(m.getZoom()<WZ?"Zoom in to see cameras":m.getZoom()<CAMZ?"Zoom in more for road cameras":""):""; draw(); }
   // button in the overlay row
   const sel=document.getElementById("ovsel"), bar=sel&&sel.closest(".ovbar"); if(bar){ bar.insertAdjacentHTML("beforeend",`<span class="ovnote" id="camnote"></span>`); if(on&&sel.value==="none") sel.value="cams"; }
-  m.on("zoomend",()=>{ const n=document.getElementById("camnote"); if(n) n.textContent=on&&m.getZoom()<CAMZ?"Zoom in to see cameras":""; });
+  m.on("zoomend",()=>{ const n=document.getElementById("camnote"); if(n) n.textContent=!on?"":m.getZoom()<WZ?"Zoom in to see cameras":m.getZoom()<CAMZ?"Zoom in more for road cameras":""; for(const id in MK){ const k=MK[id]; if(k._w) k.setIcon(wicon(k._w)); } });
   if(on) sched();
   return { set, draw };
 })();
@@ -7405,7 +7417,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796002961";
+(function(){ let wrap=null, fr=null; const CHATV="1796072803";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -13748,4 +13760,5 @@ html body #nowx .nxbar .nxchev{transition:transform .15s}
 #status #stMore.open em{transform:rotate(90deg)}
 #status #stMore[hidden]{display:none}
 </style>
+<style>.camcard img.pan{aspect-ratio:auto;object-fit:contain;min-height:60px}.camcard .cs a{color:#8FC3FF;text-decoration:none;font-weight:600}</style>
 </body></html>

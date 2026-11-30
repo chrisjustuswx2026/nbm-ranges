@@ -14,6 +14,12 @@
 #       website itself uses (TDOT_KEY in Secrets; undocumented, no written reuse terms yet). Pictures are TDOT's public
 #       snapshots on tnsnapshots.com. With no key, falls back to a cached copy of the list (Aug 2026) so TN still shows.
 #   Not included yet: AL/MS (video streams only), VA (no documented feed).
+#
+# Water cameras (all free, no key), written to cameras/water.json (one small national list, shown from zoom 5):
+#   NOAA buoy cameras (National Data Buoy Center BuoyCAMs, daylight only): list from www.ndbc.noaa.gov/buoycams.php,
+#       picture is always the newest one: www.ndbc.noaa.gov/buoycam.php?station=ID
+#   USGS river cameras (HIVIS / NIMS, about 1,300 at stream gages): list from api.waterdata.usgs.gov/nims/v0/cameras?enabled=true,
+#       picture: usgs-nims-images.s3.amazonaws.com/720/<camId>/<camId>_newest.jpg
 import json, math, os, shutil, sys, time, urllib.request
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "public"
@@ -112,6 +118,67 @@ def tennessee():
                     "st": "TN", "img": img, "refresh": 120, "src": src, "attr": "Camera: TDOT SmartWay", "vid": c.get("httpsVideoUrl") or None})
     return out
 
+def _num(d, *keys):
+    for k in keys:
+        v = d.get(k)
+        if v is None: continue
+        try:
+            v = float(v)
+            if math.isfinite(v): return v
+        except Exception: pass
+    return None
+
+def ndbc_buoys():
+    out = []
+    j = get("https://www.ndbc.noaa.gov/buoycams.php")
+    for s in (j if isinstance(j, list) else (j.get("data") or j.get("stations") or [])):
+        sid = str(s.get("id") or "").upper(); la = _num(s, "lat", "latitude"); lo = _num(s, "lng", "lon", "longitude")
+        if not sid or la is None or lo is None: continue
+        if lo >= 180 or lo <= -180: lo = -179.999
+        out.append({"id": "BUOY-%s" % sid, "la": round(la, 4), "lo": round(lo, 4), "name": (s.get("name") or ("Buoy " + sid)).strip(), "road": "Buoy " + sid,
+                    "st": "", "img": "https://www.ndbc.noaa.gov/buoycam.php?station=%s" % sid.lower(), "refresh": 600, "src": "ndbc", "kind": "buoy",
+                    "attr": "NOAA buoy camera · daylight only"})
+    return out
+
+def usgs_rivers():
+    out = []; key = os.environ.get("USGS_API_KEY")
+    j = get("https://api.waterdata.usgs.gov/nims/v0/cameras?enabled=true" + ("&api_key=" + key if key else ""))
+    rows = j if isinstance(j, list) else (j.get("data") or j.get("cameras") or j.get("features") or [])
+    shown_keys = False
+    for c in rows:
+        if isinstance(c, dict) and "properties" in c and isinstance(c.get("properties"), dict):   # GeoJSON, just in case
+            g = (c.get("geometry") or {}).get("coordinates") or []; c = dict(c["properties"])
+            if len(g) >= 2: c.setdefault("lng", g[0]); c.setdefault("lat", g[1])
+        if not isinstance(c, dict): continue
+        if str(c.get("hideCam", "false")).lower() == "true" or str(c.get("enabled", "true")).lower() == "false": continue
+        cid = c.get("camId"); la = _num(c, "lat", "latitude", "camLat", "lat_dd", "dec_lat_va"); lo = _num(c, "lng", "lon", "longitude", "camLon", "long", "lon_dd", "dec_long_va")
+        if not cid or la is None or lo is None:
+            if not shown_keys: print("cameras: USGS record fields:", sorted(c.keys())[:40], flush=True); shown_keys = True
+            continue
+        name = (c.get("camName") or c.get("camDescription") or cid.replace("_", " ")).strip()
+        site = c.get("nwisId") or c.get("siteId") or c.get("siteNo") or ""
+        out.append({"id": "USGS-%s" % cid, "la": round(la, 5), "lo": round(lo, 5), "name": name, "road": ("Gage " + str(site)) if site else "",
+                    "st": c.get("state") or "", "img": "https://usgs-nims-images.s3.amazonaws.com/720/%s/%s_newest.jpg" % (cid, cid), "refresh": 900,
+                    "src": "usgs", "kind": "river", "attr": "USGS river camera", "site": str(site)})
+    return out
+
+def water():
+    """Buoy + river cameras -> cameras-cache/water/water.json (rebuilt once a day; kept if a source is down)."""
+    d = os.path.join(CACHE, "water"); os.makedirs(d, exist_ok=True); f = os.path.join(d, "water.json"); stamp = os.path.join(d, "built.txt")   # inside cameras-cache, which the workflow keeps between runs
+    if os.path.exists(stamp) and open(stamp).read().strip() == TODAY and os.path.exists(f): return f
+    old = {}
+    try: old = json.load(open(f))
+    except Exception: pass
+    cams = []; status = {}
+    for nm, fn in [("buoys", ndbc_buoys), ("rivers", usgs_rivers)]:
+        try: got = fn(); status[nm] = "ok %d" % len(got); print("cameras:", nm, len(got), flush=True)
+        except Exception as e:
+            got = [x for x in old.get("cams", []) if x.get("kind") == ("buoy" if nm == "buoys" else "river")]; status[nm] = "failed (%s), kept %d from last time" % (e, len(got)); print("cameras:", nm, "failed", e, flush=True)
+        cams += got
+    if cams:
+        json.dump({"generatedAt": TODAY, "status": status, "cams": cams}, open(f, "w"), separators=(",", ":")); open(stamp, "w").write(TODAY)
+    return f if os.path.exists(f) else None
+
 def build():
     cams = []; status = {}
     for st, fn in [("KY", kentucky),
@@ -153,6 +220,15 @@ def main():
             print("cameras: nothing built"); return
     shutil.copytree(c, os.path.join(OUT, "cameras"), dirs_exist_ok=True); print("cameras copied to", OUT)
 
-if __name__ == "__main__":
+def main_all():
     try: main()
+    except BaseException as e: print("DOT cameras skipped:", e)
+    try:
+        f = water()
+        if f:
+            os.makedirs(os.path.join(OUT, "cameras"), exist_ok=True); shutil.copy(f, os.path.join(OUT, "cameras", "water.json")); print("water cameras copied to", OUT)
+    except BaseException as e: print("water cameras skipped:", e)
+
+if __name__ == "__main__":
+    try: main_all()
     except BaseException as e: print("cameras skipped:", e)   # never block the forecast publish

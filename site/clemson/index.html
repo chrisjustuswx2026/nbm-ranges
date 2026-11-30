@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="420";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="424";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -4136,6 +4136,8 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const sp=m.latLngToContainerPoint([v.la,v.lo]); placed.push({x:sp.x-8,y:sp.y,w:150});   // keep the site label clear
     if(z>=8.5) [10,30].forEach(mi=>{ const q=m.latLngToContainerPoint([v.la+mi/69.05,v.lo]); placed.push({x:q.x-90,y:q.y-12,w:180}); placed.push({x:q.x-90,y:q.y+4,w:180}); });   // v118h: and the ring plaques
     const seen=new Set(PLACES.map(t=>t.n.toLowerCase()+"|"+t.la.toFixed(1)+"|"+t.lo.toFixed(1)));
+    if(z>=7.5&&m._gl){ try{ const P={city:60000,town:6000,village:900,hamlet:150}; (m._gl.querySourceFeatures("omt",{sourceLayer:"place"})||[]).forEach(f=>{ const p=f.properties||{}, c=p.class; if(!(c in P)) return; if((c==="village"||c==="hamlet")&&z>=11) return; if(c==="hamlet"&&z<9.5) return;
+        const g=f.geometry&&f.geometry.coordinates; if(!g||!isFinite(g[0])) return; const n=String(p["name:en"]||p.name||""); if(!n) return; const k=n+"|"+(+g[1]).toFixed(2)+"|"+(+g[0]).toFixed(2); if(!SMALL.has(k)) SMALL.set(k,{n,st:"",pop:+p.population||P[c],la:+g[1],lo:+g[0],gl:1}); }); }catch(e){} }
     const extra=z>=8?[...SMALL.values()].filter(t=>!seen.has(t.n.toLowerCase()+"|"+t.la.toFixed(1)+"|"+t.lo.toFixed(1))):[];
     PLACES.concat(extra).filter(t=>(z>=8 || !window.SDR_CITY_OK || window.SDR_CITY_OK([t.n,t.st,t.pop,t.la,t.lo]))).filter(t=>(z>=5 || t.pop>=minPop(z) || isMetro(t)) && b.contains([t.la,t.lo]) && !(Math.abs(t.la-v.la)<.01&&Math.abs(t.lo-v.lo)<.01)).sort((a,b)=>(isMetro(b)-isMetro(a))||(b.pop-a.pop)).forEach(t=>{
       const pt=m.latLngToContainerPoint([t.la,t.lo]); const metro=isMetro(t)||t.pop>=250000, big=!metro&&t.pop>=60000; const fs=metro?19:big?16:13.5; const w=t.n.length*fs*0.6+10;
@@ -4145,7 +4147,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
         .bindTooltip(t.n,{permanent:true,direction:"center",offset:[0,0],className:metro?"lbl3 metro":big?"lbl3 big":"lbl3"});
     });
   }
-  placeTowns(); m.on("zoomend moveend", ()=>{ placeTowns(); clearTimeout(smallT); smallT=setTimeout(loadSmall,400); });
+  placeTowns(); m.on("zoomend moveend", ()=>{ placeTowns(); clearTimeout(smallT); smallT=setTimeout(loadSmall,400); }); m.on("sdrglplaces",()=>{ if(m.getZoom()>=7.5) placeTowns(); });
   const layer = L.layerGroup().addTo(m);
   L2.on(a=>{ layer.clearLayers(); a.dist.forEach(s=>{ layer.addLayer(L.marker([s.lat,s.lon],{icon:L.divIcon({className:"", html:`<span style="font-size:16px;filter:drop-shadow(0 0 3px ${s.d<=10?"#E5484D":"#F5B800"})">⚡</span>`,iconSize:[16,16],iconAnchor:[8,8]})})); }); });
 })();
@@ -7282,7 +7284,7 @@ window.SDR_GL=(function(){
     const t=setTimeout(()=>giveUp("no tiles within 15 s"),15000);
     try{ layer=L.maplibreGL({style:USE,pane:"gl",interactive:false,attributionControl:false,padding:0.1}); layer.addTo(m); }
     catch(e){ giveUp(e); return; }
-    const gl=layer.getMaplibreMap&&layer.getMaplibreMap(); if(!gl){ giveUp("no GL map"); return; }
+    const gl=layer.getMaplibreMap&&layer.getMaplibreMap(); if(!gl){ giveUp("no GL map"); return; } m._gl=gl; try{ let _gt=null; gl.on("idle",()=>{ clearTimeout(_gt); _gt=setTimeout(()=>{ try{ m.fire("sdrglplaces"); }catch(e){} },150); }); }catch(e){}
     gl.on("error",e=>{ const er=(e&&e.error)||{}; const st=er.status||0, msg=String(er.message||""); if(/\/fonts\//.test(String(er.url||"")+" "+msg)) return;   /* a missing name font never takes the map down */ if(!ok&&(st>=400||/style|source|tilejson|Failed to fetch|NetworkError/i.test(msg))) giveUp(msg||("http "+st)); });
     const done=()=>{ if(ok||dead) return; let n=0; try{ if(gl.isStyleLoaded()&&gl.areTilesLoaded()) n=gl.queryRenderedFeatures().length; }catch(e){}
       if(n>0){ ok=true; clearTimeout(t); state="on"; window.SDR_GL_ON=true; m._gl=layer; window.dispatchEvent(new Event("sdr-gl-on")); } };
@@ -7403,7 +7405,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1795976066";
+(function(){ let wrap=null, fr=null; const CHATV="1796002961";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -7698,6 +7700,17 @@ window.SDR_NOWFIRST=(r,H)=>{ if(!r||/moves in|by \d|winding|^more |continues|for
         if(k>=0){ const a=(window.ALERTS||[])[k], ev=(a&&a.properties&&a.properties.event)||""; if(a&&a.geometry&&/Warning/.test(ev)&&window._ALERTGO0){ try{ if(_ALERTGO0(a)!==false) return; }catch(_){} } if(a&&window.SDR_ALERTBRIEF&&SDR_ALERTBRIEF.open){ try{ if(SDR_ALERTBRIEF.open(a)!==false) return; }catch(_){} } const row=document.querySelector(`#alist .al[data-k="${k}"]`); if(row){ const d=row.querySelector(".det"); if(d) d.hidden=false; row.scrollIntoView({behavior:"smooth",block:"center"}); } } else if(k===-4){ const t=document.querySelector('.tabs button[data-pane="radar"]'); if(t){ t.click(); scrollTo(0,0); } } else if(k===-3){ const al=document.getElementById("alist"); if(al) al.scrollIntoView({behavior:"smooth",block:"start"}); }
         else if(k===-1){ const r=document.getElementById("rmap"); if(r) r.scrollIntoView({behavior:"smooth",block:"center"}); }
         else { const t=document.querySelector('.tabs button[data-pane="briefing"]'); if(t) t.click(); } }; }
+    const LEAD=/^(Tornado|Severe Thunderstorm|Flash Flood|Extreme Wind|Snow Squall|Dust Storm|Tsunami) Warning$|Emergency$/i, lead=L.find(x=>x.k>=0&&LEAD.test(x.h));
+    let mo=$("stMore"); if(!mo){ mo=document.createElement("button"); mo.type="button"; mo.id="stMore"; mo.hidden=true; ul.insertAdjacentElement("beforebegin",mo); mo.onclick=e=>{ e.preventDefault(); e.stopPropagation(); window._stMoreOpen=!window._stMoreOpen; paint(); }; }
+    if(lead&&L.length>=2){ const rest=L.filter(x=>x!==lead);
+      if(st.classList.contains("multi")){ st.classList.remove("multi"); if(why.dataset.multi){ why.textContent=why.dataset.multi; delete why.dataset.multi; } }
+      st.classList.add("lead1"); const op=!!window._stMoreOpen, mt=`+${rest.length} more: ${rest.map(x=>x.h).join(" · ")}`;
+      mo.hidden=false; mo.classList.toggle("open",op); if(mo.dataset.t!==mt){ mo.dataset.t=mt; mo.innerHTML=`<span>${mt}</span><em>›</em>`; }
+      const key2="L|"+JSON.stringify(rest.map(x=>x.h+x.s)); if(key2!==last){ last=key2; ul.innerHTML=rest.map(x=>`<li data-k="${x.k}"><i style="background:${x.col}"></i><b>${x.h}<span>${x.s}</span></b><em>›</em></li>`).join(""); }
+      const cr=$("clockrow"); if(cr&&cr.parentNode&&cr.offsetParent!==null&&mo.previousElementSibling!==cr){ cr.after(mo); mo.after(ul); }
+      ul.hidden=!op; return; }
+    if(mo.previousElementSibling!==why){ why.after(mo); mo.after(ul); }
+    st.classList.remove("lead1"); mo.hidden=true; window._stMoreOpen=false;
     if(L.length<2){ if(st.classList.contains("multi")){ st.classList.remove("multi"); ul.hidden=true; if(why.dataset.multi){ why.textContent=why.dataset.multi; delete why.dataset.multi; } } return; }
     const key=JSON.stringify(L.map(x=>x.h+x.s));
     if(!st.classList.contains("multi")){ why.dataset.multi=why.textContent; }
@@ -7789,7 +7802,7 @@ window.SDR_NOWFIRST=(r,H)=>{ if(!r||/moves in|by \d|winding|^more |continues|for
   function days(){ const el=$("#days"); if(!el) return; const rows=[...el.querySelectorAll(".drow")]; el.classList.toggle("anyrain",!!el.querySelector(".dtot:not(.dry)")); if(rows.length<=6){ const b=$("#cxmore"); if(b) b.remove(); rows.forEach(r=>r.classList.remove("cxh")); return; }
     rows.forEach((r,i)=>r.classList.toggle("cxh",!allDays&&i>=5&&r.getAttribute("aria-expanded")!=="true"));
     let b=$("#cxmore"); if(!b){ b=document.createElement("button"); b.id="cxmore"; b.type="button"; b.className="cxmore"; el.insertAdjacentElement("afterend",b); b.onclick=()=>{ allDays=!allDays; days(); if(!allDays) el.scrollIntoView({block:"nearest"}); }; }
-    b.textContent=allDays?"SHOW FEWER ▴":`SHOW ALL ${rows.length} DAYS ▾`; }
+    b.textContent=allDays?"SHOW FEWER ▴":`SHOW ALL ${Math.min(10,rows.length)} DAYS ▾`; }
   const dEl=$("#days"); if(dEl) new MutationObserver(()=>{ clearTimeout(days.t); days.t=setTimeout(days,30); }).observe(dEl,{childList:true});
   // ---- schedule: one bar ----
   function sched(){ const p=$(".p-sched"); if(!p) return; let bar=p.querySelector(".cxbar");
@@ -13714,10 +13727,25 @@ html body #nowx .nxbar .nxchev{transition:transform .15s}
       return `<button type="button" data-k="${x.k}"><i style="background:${x.col}"></i><span><b>${x.h}</b><small>${x.s}</small>${w?`<p>${w.replace(/</g,"&lt;")}</p>`:""}</span><em>${x.k>=0?"Details ›":x.k===-4?"Radar ›":"›"}</em></button>`; }).join("");
     if(!dd){ dd=document.createElement("div"); dd.className="nxdrop"; bar.after(dd); }
     if(dd.dataset.h!==html){ dd.dataset.h=html; dd.innerHTML=html; } bar.classList.add("open"); bar.setAttribute("aria-expanded","true"); };
-  document.addEventListener("click",e=>{ const bar=e.target.closest("#nowx .nxbar"); if(bar&&multi()){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open=!open; paint(); return; }
+  /* v422: listen on window (runs before the HEADS UP / TAKE ACTION card handler on document, which was opening the first alert) */ window.addEventListener("click",e=>{ const bar=e.target.closest&&e.target.closest("#nowx .nxbar"); if(bar&&multi()){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open=!open; paint(); return; }
     const it=e.target.closest("#nowx .nxdrop button"); if(it){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); const li=document.querySelector(`#stMulti li[data-k="${it.dataset.k}"]`); if(li) li.click(); } },true);
   const go=()=>{ const nw=document.getElementById("nowx"); if(!nw) return setTimeout(go,800); new MutationObserver(()=>{ if(open&&!nw.querySelector(".nxdrop")) paint(); }).observe(nw,{childList:true,subtree:true}); setInterval(()=>{ if(open) paint(); },3000); };
   if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go();
 })();
 </script>
+<script>
+(function(){ let ro=null, seen=null, t=null;
+  const fix=()=>{ try{ const m=window.SDR_RMAP, c=document.getElementById("rmap"); if(!m||!c||!c.clientWidth) return; const s=m.getSize(); if(Math.abs(s.x-c.clientWidth)>2||Math.abs(s.y-c.clientHeight)>2) m.invalidateSize({pan:false}); }catch(e){} };
+  const soon=()=>{ clearTimeout(t); t=setTimeout(fix,120); };
+  const hook=()=>{ const c=document.getElementById("rmap"); if(c&&c!==seen&&window.ResizeObserver){ if(ro) ro.disconnect(); ro=new ResizeObserver(soon); ro.observe(c); seen=c; } fix(); };
+  hook(); [500,1500,3000,6000,10000].forEach(d=>setTimeout(hook,d)); addEventListener("load",hook); addEventListener("resize",soon); setInterval(fix,5000);
+})();
+</script>
+<style>
+#status #stMore{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);font:600 14px/1.3 var(--body);color:#D6DEEE;cursor:pointer}
+#status #stMore span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status #stMore em{font-style:normal;transition:transform .15s}
+#status #stMore.open em{transform:rotate(90deg)}
+#status #stMore[hidden]{display:none}
+</style>
 </body></html>

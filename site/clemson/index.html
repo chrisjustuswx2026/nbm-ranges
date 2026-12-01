@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="426";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="427";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
@@ -7417,7 +7417,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796079282";
+(function(){ let wrap=null, fr=null; const CHATV="1796084755";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -13776,5 +13776,23 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
 (function(){ const go=()=>{ const m=window.SDR_RMAP; if(!m||m._v426) return setTimeout(go,1000); m._v426=1; const inv=m.invalidateSize.bind(m); let last=0, t=null;
   m.invalidateSize=function(o){ const now=Date.now(); if(now-last>=500){ last=now; return inv(o); } clearTimeout(t); t=setTimeout(()=>{ last=Date.now(); inv(o); },500-(now-last)); return m; }; };
   go(); })();
+</script>
+<script>
+(function(){
+  const mkOf=el=>{ try{ const m=document._rmap; if(!m) return null; let hit=null; m.eachLayer(l=>{ if(!hit&&l.getElement&&l.getElement()===el&&l._w) hit=l; }); return hit; }catch(e){ return null; } };
+  const pad=mk=>{ try{ const p=mk.getPopup&&mk.getPopup(); if(!p) return; const r=document.querySelector(".radar.rfull"); const top=r?((r.querySelector(":scope>.ph")||{}).offsetHeight||110)+14:16, bot=r?(parseInt(getComputedStyle(r).getPropertyValue("--rbt"))||140)+14:16; p.options.autoPanPaddingTopLeft=[12,top]; p.options.autoPanPaddingBottomRight=[12,bot]; }catch(e){} };
+  const open=mk=>{ pad(mk); if(!mk.isPopupOpen()) mk.openPopup(); };
+  /* runs first (window, capture): find a water camera icon under the finger */
+  addEventListener("click",e=>{ try{
+    if(!document.body.contains(e.target)) return;
+    const map=document.getElementById("rmap"); if(!map||!map.contains(e.target)) return;
+    if(e.target.closest(".leaflet-popup,.leaflet-control,button,a,select,.rctl,.rplq,.rbell")) return;
+    let ic=e.target.closest(".sdr-cam-buoy,.sdr-cam-river");
+    if(!ic&&document.elementsFromPoint) ic=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&(x.classList.contains("sdr-cam-buoy")||x.classList.contains("sdr-cam-river")))||null;
+    if(!ic){ const R=22; for(const x of map.querySelectorAll(".sdr-cam-buoy,.sdr-cam-river")){ const b=x.getBoundingClientRect(); if(e.clientX>=b.left-R+b.width/2-b.width/2&&e.clientX<=b.right+R-b.width/2+b.width/2&&e.clientY>=b.top-R&&e.clientY<=b.bottom+R&&Math.hypot(e.clientX-(b.left+b.width/2),e.clientY-(b.top+b.height/2))<=Math.max(b.width,b.height)/2+10){ ic=x; break; } } }
+    if(!ic) return; const mk=mkOf(ic); if(!mk) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open(mk);
+  }catch(err){} },true);
+})();
 </script>
 </body></html>

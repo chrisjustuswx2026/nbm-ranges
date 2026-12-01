@@ -2614,10 +2614,10 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="427";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="429";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
-window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS; if(!S||!S.fresh) return true; const m=new Date(x.date||Date.now()).getMonth(), lo=x.lo;
+window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
     if(m>=6){ if(lo<=28&&!S.hard) return true; if(lo<=32) return S.freeze<2; return S.frost<2; }
     if(m<=1) return false;
     const d=lo<=32?S.d32:S.d36; return d==null||d>=10; }catch(e){ return true; } };
@@ -7097,16 +7097,30 @@ window.SDR_CAMS = (function(){
   const icon=()=>{ const n=px(); return L.divIcon({className:"sdr-cam",html:`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><rect x="2" y="6" width="11" height="9" rx="2" fill="#0E1A33" stroke="#9FD8C9" stroke-width="1.6"/><path d="M13 9l5-2.5v7L13 11z" fill="#9FD8C9"/></svg>`,iconSize:[n,n],iconAnchor:[n/2,n/2]}); };
   const idx=()=>IDX||(IDX=fetch(`${BASE()}/cameras/index.json`).then(r=>r.ok?r.json():[]).catch(()=>[]).then(j=>{ IDX=new Set(Array.isArray(j)?j:[]); return IDX; }));
   // v425 water cameras (buoys + river gages): one national list, shown from zoom 5
-  const WZ=5; let WL=null; const wlist=()=>WL||(WL=fetch(`${BASE()}/cameras/water.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ WL=(j&&Array.isArray(j.cams))?j.cams:[]; return WL; }));
+  const WZ=6; let WL=null; const wlist=()=>WL||(WL=fetch(`${BASE()}/cameras/water.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ WL=(j&&Array.isArray(j.cams))?j.cams:[]; return WL; }));
   const wicon=c=>{ const n=Math.max(20,px()); return L.divIcon({className:"sdr-cam sdr-cam-"+(c.kind||"x"),html:c.kind==="buoy"
       ?`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><circle cx="10" cy="10" r="8.6" fill="#0E1A33" stroke="#5EE0C8" stroke-width="1.6"/><path d="M8 4.5h4l-.7 7H8.7z" fill="#5EE0C8"/><path d="M4.2 13.6c1.3-1 2.6-1 3.9 0s2.6 1 3.9 0 2.6-1 3.9 0" fill="none" stroke="#5EE0C8" stroke-width="1.5" stroke-linecap="round"/></svg>`
       :`<svg viewBox="0 0 20 20" width="${n}" height="${n}"><circle cx="10" cy="10" r="8.6" fill="#0E1A33" stroke="#6BB8FF" stroke-width="1.6"/><path d="M10 4.2c2.2 2.8 3.6 4.8 3.6 6.6a3.6 3.6 0 0 1-7.2 0c0-1.8 1.4-3.8 3.6-6.6z" fill="#6BB8FF"/></svg>`,iconSize:[n,n],iconAnchor:[n/2,n/2]}); };
   async function drawWater(){ const keepW=new Set(); if(!on||m.getZoom()<WZ) return keepW; const Lw=await wlist(); if(!on||m.getZoom()<WZ||!Lw.length) return keepW;
-    const b=m.getBounds().pad(.1), occ=new Set(), zc=m.getZoom(), cp=zc>=11?0:zc>=8?22:30;
-    Lw.forEach(c=>{ if(!b.contains([c.la,c.lo])) return; if(cp){ const p=m.latLngToContainerPoint([c.la,c.lo]), k=Math.round(p.x/cp)+"_"+Math.round(p.y/cp); if(occ.has(k)&&!MK[c.id]) return; occ.add(k); } keepW.add(c.id); if(MK[c.id]) return;
+    const b=m.getBounds().pad(.05), occ=new Set(), zc=m.getZoom(), cp=zc>=11?0:zc>=9?30:zc>=7?44:60, ctr=m.getCenter(), CAP=zc>=9?160:90;
+    /* v428 lighter: fewer icons at wide zooms, never more than CAP at once (closest to the middle of the map first) */
+    const vis=Lw.filter(c=>b.contains([c.la,c.lo])||MK[c.id]).sort((p,q)=>(Math.abs(p.la-ctr.lat)+Math.abs(p.lo-ctr.lng))-(Math.abs(q.la-ctr.lat)+Math.abs(q.lo-ctr.lng))).slice(0,CAP);
+    vis.forEach(c=>{ if(!b.contains([c.la,c.lo])) return; if(cp){ const p=m.latLngToContainerPoint([c.la,c.lo]), k=Math.round(p.x/cp)+"_"+Math.round(p.y/cp); if(occ.has(k)&&!MK[c.id]) return; occ.add(k); } keepW.add(c.id); if(MK[c.id]) return;
       const mk=L.marker([c.la,c.lo],{icon:wicon(c),pane:"cams",keyboard:false}).addTo(G); MK[c.id]=mk; mk._w=c;
       mk.bindPopup(()=>{ openId=c; clearInterval(timer); timer=setInterval(tick,(c.refresh||600)*1000); return card(c); },{maxWidth:420,className:"campop",autoPanPaddingTopLeft:[12,110],autoPanPaddingBottomRight:[12,140]});
-      mk.on("click",e=>{ L.DomEvent.stop(e); mk.openPopup(); }); mk.on("popupclose",()=>{ openId=null; clearInterval(timer); timer=null; }); });
+      mk.on("click",e=>{ L.DomEvent.stop(e); mk.openPopup(); }); mk.on("popupopen",()=>{ const im=document.querySelector(".camcard img"); if(im&&c.kind==="buoy") im.addEventListener("load",()=>{ if(im.naturalHeight&&im.naturalHeight<120){ im.outerHTML=`<div class="camnone">No recent picture from this buoy. Buoy cameras only shoot in daylight, and this one hasn't sent a picture in over 16 hours.</div>`; return; }
+        /* v429 a buoy picture is one long strip of views side by side (usually 6): show one view at a time, swipe or tap the arrows */
+        const W=im.naturalWidth, H=im.naturalHeight, n=W&&H?Math.max(1,Math.min(8,Math.round(W/H/1.6))):1; if(n<2) return;
+        const src=im.currentSrc||im.src, v=document.createElement("div"); v.className="bview";
+        v.innerHTML=`<div class="bvs">${Array.from({length:n},(_,k)=>`<div class="bvf" style="background-image:url('${src}');background-size:${n*100}% 100%;background-position:${k*100/(n-1)}% 0"></div>`).join("")}</div><button type="button" class="bva l" aria-label="Previous view">‹</button><button type="button" class="bva r" aria-label="Next view">›</button><div class="bvd">${Array.from({length:n},(_,k)=>`<i${k?"":` class="on"`}></i>`).join("")}<span>View 1 of ${n}</span></div>`;
+        im.replaceWith(v); const sc=v.querySelector(".bvs"), D=[...v.querySelectorAll(".bvd i")], lab=v.querySelector(".bvd span");
+        const cur=()=>Math.round(sc.scrollLeft/Math.max(1,sc.clientWidth)); const mark=()=>{ const k=cur(); D.forEach((d,j)=>d.classList.toggle("on",j===k)); lab.textContent=`View ${k+1} of ${n}`; };
+        sc.addEventListener("scroll",()=>{ clearTimeout(sc._t); sc._t=setTimeout(mark,60); },{passive:true});
+        const go=dlt=>{ const k=Math.max(0,Math.min(n-1,cur()+dlt)); sc.scrollTo({left:k*sc.clientWidth,behavior:"smooth"}); };
+        v.querySelector(".bva.l").onclick=e=>{ e.stopPropagation(); go(-1); }; v.querySelector(".bva.r").onclick=e=>{ e.stopPropagation(); go(1); };
+        try{ L.DomEvent.disableClickPropagation(v); L.DomEvent.disableScrollPropagation(v); }catch(e){}
+      },{once:true}); });
+      mk.on("popupclose",()=>{ openId=null; clearInterval(timer); timer=null; const im=document.querySelector(".leaflet-popup .camcard img"); if(im) im.src="data:,"; }); });
     return keepW; }
   const cell=k=>cells[k]||loading[k]||(loading[k]=fetch(`${BASE()}/cameras/${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ cells[k]=j||{cams:[]}; return cells[k]; }));
   // v107: nearest town on the card; no video attempt on streams that sit behind a login (NCDOT's do)
@@ -7417,7 +7431,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796084755";
+(function(){ let wrap=null, fr=null; const CHATV="1796099376";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -12809,7 +12823,7 @@ window.SDR_ALMPIC=async function(pane,b){ try{ const A=window.SDR_ALMANAC; if(!A
       else if(up&&!E.some(e=>e.fam==="heat")){ const st=later.find(d=>d.hi-ref.hi>=8)||up, wetBefore=(ctx.nowWet||ctx.lead||[...wetIdx].some(i=>i<st.i)), dryRun=days.filter(d=>d.i>=st.i&&d.i<=up.i).every(d=>d.pp<30);
         // v383 name the day the warm-up gets there (within 3 degrees of the warmest day), not the warmest day itself: a climb that is nearly done by Thursday reads "by Thursday", not "by Sunday"
         const reach=later.find(d=>d.i>=st.i&&d.hi>=up.hi-3)||up, rh=Math.round(reach.hi), near5=Math.abs(rh-Math.round(rh/5)*5)<=1?Math.round(rh/5)*5:rh;
-        pat=ev({k:"warm",fam:"temp",i:st.i,s:44,lvl:"clear",ico:"sun",text:`${wetBefore&&dryRun?"Drier and warmer":"Warming up"} by ${dn(reach.i)}, highs near ${near5}°`,dry:wetBefore&&dryRun}); } }
+        pat=ev({k:"warm",fam:"temp",i:st.i,t:+d0+reach.i*DAY+12*36e5,s:44,lvl:"clear",ico:"sun",text:`${wetBefore&&dryRun?"Drier and warmer":"Warming up"} by ${dn(reach.i)}, highs near ${near5}°`,dry:wetBefore&&dryRun}); } }
 
     let almPat=false;
     // v375 almanac: "Warmest day since October" / "Coolest day since April" takes the place of the plain warm-up or cool-down line (45 days or more back)
@@ -12848,9 +12862,12 @@ window.SDR_ALMPIC=async function(pane,b){ try{ const A=window.SDR_ALMANAC; if(!A
     // nothing for a few days? say so first, then the thing
     const dryTo=i=>{ for(let k=0;k<i;k++){ const d=at(k); if(d&&d.pp>=30) return false; } return true; };
     const lead=ctx.lead?{k:"lead",fam:"wet",i:0,t:now,s:99,lvl:ctx.lead.lvl||"headsup",ico:ctx.lead.ico||"rn",text:ctx.lead.text}:null;
-    if(!lead&&!ctx.nowWet&&picks.length&&picks[0].i>=3&&!soft(picks[0])){ const f=picks[0]; picks.unshift({k:"dry",fam:"dry",i:0,i2:f.i-1,t:now,s:30,lvl:"clear",ico:"sun",text:dryTo(f.i)?`Dry through ${dn(f.i-1)}`:`Quiet through ${dn(f.i-1)}`}); }
-    if(lead) picks.unshift(lead);
-    if(picks.length>4){ const keep=picks.slice(0,1).concat(picks.slice(1).sort((a,b)=>b.s-a.s).slice(0,3)); picks=keep.sort((a,b)=>a.t-b.t); }
+    // v429 the biggest thing leads (Chris: "the biggest thing gets it, not some small thing, then the big thing smaller"); everything else follows in day order.
+    //      What is happening right now (lead) still comes first. The old "Dry through ..." opener is gone: a quiet stretch never leads over real weather.
+    const LV={clear:0,headsup:1,action:2}, big=e=>LV[e.lvl||"clear"]*100+e.s-(soft(e)?40:0);
+    if(picks.length>4) picks=picks.slice().sort((a,b)=>big(b)-big(a)).slice(0,4);
+    if(picks.length>1){ const top=picks.slice().sort((a,b)=>big(b)-big(a)||a.t-b.t)[0]; picks=[top].concat(picks.filter(e=>e!==top).sort((a,b)=>a.t-b.t)); }
+    if(lead){ picks.unshift(lead); if(picks.length>4) picks=[picks[0]].concat(picks.slice(1).sort((a,b)=>big(b)-big(a)).slice(0,3).sort((a,b)=>a.t-b.t)); }
     if(!picks.length){ const s0=ctx.nowWet?1:0, dryAll=days.filter(d=>d.i>=s0).every(d=>d.pp<30), reach=Math.min(last,6); let e=s0; while(e<=last&&at(e)&&at(e).pp<30) e++;   // v377 what is falling now is not counted against "dry"
       picks=[{k:"quiet",fam:"dry",i:0,t:now,s:10,lvl:"clear",ico:"sun",text:ctx.nowWet?(dryAll||e>=4?`Drying out, then dry through ${dn(Math.min(e-1,reach))}`:`Quiet through ${dn(reach)}`):dryAll?(last>=6?"Dry for the next week":`Dry through ${dn(last)}`):e>=3?`Dry through ${dn(e-1)}`:`No big weather through ${dn(reach)}`}]; }
     const lv={clear:0,headsup:1,action:2}, items=picks.map(e=>{ const m=/^(.*?)(, .*)?$/.exec(e.text); return {text:e.text,html:`<b>${m[1]}</b>${m[2]||""}`,c:e.lvl==="action"?"r":e.lvl==="headsup"?"y":"b",lvl:e.lvl,ico:e.ico,k:e.k,i:e.i}; });
@@ -13638,6 +13655,7 @@ html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-sha
 #next.nxcard .nxwin{margin:2px 0 0;font-size:15px;color:#B9C3DC;line-height:1.3}
 #next.nxcard .nxwin[hidden]{display:none}
 #next.nxcard .nxthen{border-top:1px solid rgba(255,255,255,.12)!important;margin-top:12px!important;padding-top:10px!important;position:relative}
+#next.nxcard .nxthen.also::before{content:"ALSO"}
 #next.nxcard .nxthen::before{content:"THEN";display:block;font:700 11px/1 var(--display);letter-spacing:.14em;color:#8A96B4;margin:0 0 6px}
 </style>
 <script>
@@ -13661,7 +13679,13 @@ html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-sha
     if(h2.textContent!==out){ h2.dataset.v417src=raw; h2.dataset.v417out=out; h2.textContent=out; }
     if(w.textContent!==win) w.textContent=win; w.hidden=!win;
     const L=[nx.querySelector("#nx-notes"),nx.querySelector("#nxb")].filter(x=>x&&!x.hidden&&x.children.length&&x.offsetParent!==null);
-    nx.querySelectorAll(".nxthen").forEach(x=>{ if(x!==L[0]) x.classList.remove("nxthen"); }); if(L[0]) L[0].classList.add("nxthen"); };
+    nx.querySelectorAll(".nxthen").forEach(x=>{ if(x!==L[0]) x.classList.remove("nxthen","also"); }); if(L[0]) L[0].classList.add("nxthen");
+    if(L[0]){ const DW=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"], t0=new Date(); t0.setHours(0,0,0,0);
+      const dayN=txt=>{ const s=String(txt||"").toLowerCase(); if(/\b(right now|now|this (morning|afternoon|evening))\b|\btoday\b/.test(s)) return 0; if(/\btonight\b|\bovernight\b/.test(s)) return 0.5; if(/\btomorrow night\b/.test(s)) return 1.5; if(/\btomorrow\b/.test(s)) return 1;
+        let best=null; DW.forEach((w,k)=>{ const m=s.search(new RegExp("\\b"+w+"\\b")); if(m>=0&&(best==null||m<best.m)){ let n=(k-t0.getDay()+7)%7; if(n===0) n=7; if(new RegExp("\\bnext "+w+"\\b").test(s)) n+=7; if(new RegExp("\\b(through|until) "+w).test(s)) n=0; best={m,n:n+(new RegExp("\\b"+w+" night\\b").test(s)?0.5:0)}; } }); return best?best.n:null; };
+      const hd=dayN(h2.dataset.v417src||h2.textContent)??dayN(chip&&!chip.hidden?chip.textContent:"");
+      const bs=[...L[0].querySelectorAll("li")].map(li=>dayN(li.textContent)).filter(v=>v!=null);
+      L[0].classList.toggle("also",hd!=null&&bs.some(v=>v<hd)); } };
   const go=()=>{ const nx=document.getElementById("next"); if(!nx) return setTimeout(go,800); new MutationObserver(()=>{ clearTimeout(go._t); go._t=setTimeout(run,60); }).observe(nx,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","hidden"]}); run(); setInterval(run,5000); };
   if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go();
 })();
@@ -13760,7 +13784,7 @@ html body #nowx .nxbar .nxchev{transition:transform .15s}
 #status #stMore.open em{transform:rotate(90deg)}
 #status #stMore[hidden]{display:none}
 </style>
-<style>.camcard img.pan{aspect-ratio:auto;object-fit:contain;min-height:60px}.camcard .cs a{color:#8FC3FF;text-decoration:none;font-weight:600}</style>
+<style>.sdr-cam-buoy,.sdr-cam-river{filter:none!important}.camcard .bview{position:relative;background:#061024;border-radius:12px 12px 0 0;overflow:hidden}.camcard .bvs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x}.camcard .bvs::-webkit-scrollbar{display:none}.camcard .bvf{flex:0 0 100%;aspect-ratio:1.6;scroll-snap-align:start;background-repeat:no-repeat}.camcard .bva{all:unset;position:absolute;top:calc(50% - 30px);width:34px;height:34px;border-radius:50%;background:rgba(11,23,48,.8);color:#fff;font:700 22px/34px var(--body);text-align:center;cursor:pointer}.camcard .bva.l{left:8px}.camcard .bva.r{right:8px}.camcard .bvd{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 0 8px}.camcard .bvd i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3)}.camcard .bvd i.on{background:#5EE0C8}.camcard .bvd span{margin-left:8px;font:600 12px/1 var(--body);color:#AEB9D2}.camcard .camnone{padding:22px 16px;background:#061024;border-radius:12px 12px 0 0;color:#C9D2E6;font:500 14px/1.4 var(--body)}.camcard img.pan{aspect-ratio:auto;object-fit:contain;min-height:60px}.camcard .cs a{color:#8FC3FF;text-decoration:none;font-weight:600}</style>
 <style id="sdr-426">
 html body .radar.rfull>.ph,html body .radar.rfull>.rtools,html body .radar.rfull>.foot,html body .radar.rfull .rplq,html body .radar.rfull .leaflet-control-zoom a,html body .radar.rfull .rbell,html body .radar.rfull .rctl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html body .radar.rfull>.ph{background:#0B1730!important;box-shadow:0 2px 12px rgba(0,0,0,.35)!important;border-bottom:1px solid rgba(255,255,255,.08)!important}
@@ -13795,4 +13819,8 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
   }catch(err){} },true);
 })();
 </script>
+<style>body.camopen .radar .rbell,body.camopen .radar .leaflet-control-zoom,body.camopen .radar .rctl{opacity:0!important;pointer-events:none!important;transition:opacity .15s}</style>
+<script>(function(){ const go=()=>{ const m=document._rmap; if(!m||m._v429) return setTimeout(go,1000); m._v429=1;
+  m.on("popupopen",e=>{ if(e.popup&&/campop/.test(e.popup.options.className||"")) document.body.classList.add("camopen"); });
+  m.on("popupclose",e=>{ if(e.popup&&/campop/.test(e.popup.options.className||"")) document.body.classList.remove("camopen"); }); }; go(); })();</script>
 </body></html>

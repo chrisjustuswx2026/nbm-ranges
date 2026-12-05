@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="433";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="434";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -6639,7 +6639,8 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
       fig.push(map("RAIN TOTALS","n","NEXT 7 DAYS",[{features:Q,style:f=>({fill:MAPROOM.qcol(f._v||0),stroke:"none",fo:.72})}],[0.1,0.5,1,2,3,5].map(v=>`<span><i style="background:${MAPROOM.qcol(v)}"></i>${v}"</span>`).join(""),[sv>=0.05?`<b>About ${_in(sv)}</b> for ${city}.`:"", wb?`<b>Wettest day:</b> ${wb.wet.d==="TONIGHT"?(new Date().getHours()<14?"overnight":"tonight"):new Date(wb.wet.date).toLocaleDateString("en-US",{weekday:"long"})}.`:"", wb&&wb.dry?`<b>${wb.dry} dry day${wb.dry===1?"":"s"}</b> out of ${wb.n}.`:""],0,0,"rain")); }
     if(false&&MD.cpc&&MD.cpc.t610&&window.MRX){ const F=MD.cpc.t610, inF=f=>at(f.geometry,s), a=F.filter(inF).sort((x,y)=>(+(y.properties||{}).prob||0)-(+(x.properties||{}).prob||0))[0];
       fig.push(map("THE PATTERN AHEAD","g","6–10 DAYS",[{features:F,style:f=>({fill:MRX.cpcCol(f,"t"),stroke:"none",fo:.85})}],'<span><i style="background:#2563EB"></i>Cooler than normal</span><span><i style="background:#BFBFBF"></i>Near normal</span><span><i style="background:#D9480F"></i>Warmer than normal</span>',[a?`<b>${MRX.cpcSay(a,"t").replace(/^./,m=>m.toUpperCase())}</b> for ${city}.`:`<b>Near normal</b> for ${city}.`,`Looking 6 to 10 days out.`],[-125,24,-66,50],[{lo:s.lo,la:s.la,fill:"#F28C28",r:6}],"pattern")); }
-    fig.splice(FX?0:(b.daily?(TH.A.length?0:1):1)); const mb=box.querySelector(".bsmaps"); if(mb&&fig.length) mb.innerHTML=`<div class="bsmg n${fig.length}">${fig.join("")}</div>`; }
+    fig.splice(box.querySelector(".bsdraw svg")?0:1); const mb=box.querySelector(".bsmaps"); if(mb&&fig.length){ mb.innerHTML=`<div class="bsmg n${fig.length}">${fig.join("")}</div>`;
+      if(b.daily&&(TH.A.length||FX)){ const first=box.querySelector(".bsheet .bsbar")||box.querySelector(".bsbar"); if(first&&first.parentNode&&!mb.contains(first)){ first.parentNode.insertBefore(mb,first); mb.classList.add("bshero"); } } } }
   const _rank=x=>(x.srv&&Date.now()-(x.t||0)<12*3600e3)?1:0;
   window.SDR_TEAMMERGE=arr=>{ const sig=L=>L.filter(x=>x.srv).map(x=>x.id+":"+(x.u||x.t)).join(",");
     const before=sig(LIST); LIST=LIST.filter(x=>!x.srv); arr.forEach(x=>LIST.push(Object.assign({},x,{team:true,srv:true}))); LIST.sort((a,b)=>(_rank(b)-_rank(a))||((b.t||0)-(a.t||0))); save();
@@ -7360,7 +7361,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796408229";
+(function(){ let wrap=null, fr=null; const CHATV="1796477572";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }

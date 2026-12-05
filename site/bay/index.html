@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="430";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="433";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -5451,12 +5451,18 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
   const bboxOf=g=>{let a=[180,90,-180,-90];polys(g).forEach(p=>p[0].forEach(([x,y])=>{a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y);}));return a;};
   const J=async(u,h)=>{const r=await fetch(u,h?{headers:h}:undefined);if(!r.ok)throw new Error(r.status);return r.json();};
   let ITEMS=[];
-  async function wwa(){ const out=[]; for(let off=0;off<8000;off+=1000){
-      const j=await J(`${NOAA}/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&maxAllowableOffset=0.01&geometryPrecision=3&resultOffset=${off}&resultRecordCount=1000&f=geojson`);
+  const SEV_EV=["Tornado Warning","Severe Thunderstorm Warning","Flash Flood Warning","Extreme Wind Warning","Special Weather Statement","Tornado Watch","Severe Thunderstorm Watch"];
+  const needFull=()=>["owarn","owatch","adv","stmt"].some(k=>ON[k]); let FULL=false, _busy=false;
+  async function wwa(where){ where=where||"1=1"; const out=[]; for(let off=0;off<8000;off+=1000){
+      const j=await J(`${NOAA}/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query?where=${encodeURIComponent(where)}&outFields=*&returnGeometry=true&outSR=4326&maxAllowableOffset=0.01&geometryPrecision=3&resultOffset=${off}&resultRecordCount=1000&f=geojson`);
+      if(j&&j.error){ if(where!=="1=1") return wwa("1=1"); throw new Error("wwa"); }
       out.push(...(j.features||[])); if(!(j.exceededTransferLimit||(j.properties&&j.properties.exceededTransferLimit))||!(j.features||[]).length) break; } return out; }
-  async function load(){
-    let nws=[], ww=[];
-    await Promise.all([ J("https://api.weather.gov/alerts/active?status=actual&message_type=alert,update",{Accept:"application/geo+json"}).then(j=>nws=j.features||[]).catch(()=>{}), wwa().then(f=>ww=f).catch(()=>{}) ]);
+  async function load(){ if(_busy) return; _busy=true; try{ await load0(); } finally{ _busy=false; } }
+  async function load0(){
+    let nws=[], ww=[]; const full=needFull(); FULL=full;
+    const au="https://api.weather.gov/alerts/active?status=actual&message_type=alert,update"+(full?"":"&event="+SEV_EV.map(encodeURIComponent).join(","));
+    const wq=full?"1=1":"prod_type IN ("+SEV_EV.map(e=>"'"+e+"'").join(",")+")";
+    await Promise.all([ J(au,{Accept:"application/geo+json"}).then(j=>nws=j.features||[]).catch(()=>{}), wwa(wq).then(f=>ww=f).catch(()=>{}) ]);
     const byId=new Map(); nws.forEach(a=>byId.set((a.properties.id||a.id||"").replace(/^.*\/alerts\//,""),a));
     const items=[], used=new Set();
     nws.forEach(a=>{ const P=a.properties; if(!a.geometry||SKIP.test(P.event)||P.status!=="Actual"||/TEST|EXERCISE/i.test(P.headline||"")) return; items.push({ev:P.event,geom:a.geometry,nws:a,ends:P.ends||P.expires}); used.add((P.id||"").replace(/^.*\/alerts\//,"")); });
@@ -5539,7 +5545,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
     const list=[...seen.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([t])=>`<span><i style="background:${COLORS[t]||"#8A9BB8"}"></i>${t}</span>`).join("");
     leg.innerHTML=list+md; leg.hidden=!list&&!md; }
   m.on("moveend",legend); window.addEventListener("md-ready",()=>{ legend(); autoOn(); });
-  load(); setInterval(load,120000);
+  load(); let _lt=Date.now(); setInterval(()=>{ if(document.hidden) return; if(FULL&&Date.now()-_lt<290000) return; _lt=Date.now(); load(); },120000);
   // ---- tap card ----
   const card=document.createElement("div"); card.className="acard"; card.hidden=true; document.getElementById("rmap").appendChild(card);
   L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card);
@@ -5648,7 +5654,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
   if(box) box.insertBefore(abar, leg.nextSibling);
   abar.addEventListener("click",e=>{ const mo=e.target.closest("[data-more]"); if(mo){ const x=abar.querySelector(".amore"); x.hidden=!x.hidden; mo.textContent=x.hidden?"+ MORE":"− LESS"; return; }
     const b=e.target.closest("button[data-g]"); if(!b) return; ON[b.dataset.g]=!ON[b.dataset.g]; b.setAttribute("aria-pressed",ON[b.dataset.g]);
-    saved[b.dataset.g]=ON[b.dataset.g]; try{ localStorage.setItem("sdr-alert-groups3",JSON.stringify(saved)); }catch(err){} mdShow(); draw(); legend(); hits=[]; render(); });
+    saved[b.dataset.g]=ON[b.dataset.g]; try{ localStorage.setItem("sdr-alert-groups3",JSON.stringify(saved)); }catch(err){} mdShow(); draw(); legend(); hits=[]; render(); if(needFull()&&!FULL) load(); });
   mdShow();
   window.RADAR_ALERTS={load,items:()=>ITEMS};
 })();
@@ -7354,7 +7360,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796159720";
+(function(){ let wrap=null, fr=null; const CHATV="1796408226";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -7898,10 +7904,10 @@ window.SDR_NOWFIRST=(r,H)=>{ if(!r||/moves in|by \d|winding|^more |continues|for
   function mount(){ const r=document.getElementById("rmap"); if(!r||btn) return; btn=document.createElement("button"); btn.type="button"; btn.className="rbell"; btn.setAttribute("aria-label","Every warning in the U.S."); btn.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg><em></em>' ; r.appendChild(btn);
     box=document.createElement("div"); box.className="rwarn"; box.hidden=true; box.innerHTML=`<div class="rwh"><b>ACTIVE WARNINGS</b><span></span><button type="button" aria-label="Close">✕</button></div><div class="rwl"></div>`; r.appendChild(box);
     ["click","dblclick","mousedown","touchstart","wheel"].forEach(ev=>{ box.addEventListener(ev,e=>e.stopPropagation()); btn.addEventListener(ev,e=>e.stopPropagation()); });
-    btn.onclick=()=>{ box.hidden=!box.hidden; if(!box.hidden){ list(); if(!ALL.length) load(); } };
+    btn.onclick=()=>{ box.hidden=!box.hidden; if(!box.hidden){ list(); if(!ALL.length||Date.now()-(window._rwAt||0)>120000){ window._rwAt=Date.now(); load(); } } };
     box.querySelector(".rwh button").onclick=()=>{ box.hidden=true; };
     box.querySelector(".rwl").onclick=e=>{ const b=e.target.closest(".rwi"); if(b) fly(b.dataset.id); }; paintBtn(); }
-  setTimeout(()=>{ mount(); load(); },1500); setInterval(load,3*60000); window.addEventListener("alerts-ready",paintBtn);
+  setTimeout(()=>{ mount(); },1500); setInterval(()=>{ if(box&&!box.hidden&&!document.hidden){ window._rwAt=Date.now(); load(); } },3*60000); window.addEventListener("alerts-ready",paintBtn);
 
   // ---------- rain bucket: last day, this month, this year vs normal (nearest climate station), with the drought map ----------
   async function bucket(){ const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; const days=document.querySelector(".p-days"); if(!days||v.la==null) return;

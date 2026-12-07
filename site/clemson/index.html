@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="436";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="437";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -3734,14 +3734,15 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
         if((mm!=null&&mm>0.2)||wx) hits.push({name:f.properties&&f.properties.name||f.id.split("/").pop(),mi:Math.round(f._mi),txt,mm}); else if(/^(clear|fair|sunny|mostly clear|mostly sunny)\b/i.test(txt.trim())) clr.push(1); }catch(e){} }));
       window.OBS_WET={wet:hits.length>0,hits,checked:st.length,clear:clr.length,at:Date.now()}; }catch(e){} };
   setInterval(()=>window.OBS_WET_CHECK&&OBS_WET_CHECK(),10*60000);
+  let _rnCv=null, _rnBig=null;   // one pair of canvases, reused every run (phones cap total canvas memory; setting the size clears them)
   async function radarNear(){ try{ if(window.OBS_WET_CHECK) await OBS_WET_CHECK();
     const MI=45, la=SITE.lat, lo=SITE.lon, dLat=MI/69, dLon=MI/(69*Math.cos(la*Math.PI/180)), N=200;
     const E=20037508.342789244, mx=x=>x*E/180, my=y=>Math.log(Math.tan((90+y)*Math.PI/360))/(Math.PI/180)*E/180;
-    const cv=document.createElement("canvas"); cv.width=cv.height=N; const cx=cv.getContext("2d",{willReadFrequently:true});
+    const cv=_rnCv||(_rnCv=document.createElement("canvas")); cv.width=cv.height=N; const cx=cv.getContext("2d",{willReadFrequently:true});
     const load=u=>new Promise((ok,bad)=>{ const im=new Image(); im.crossOrigin="anonymous"; im.onload=()=>ok(im); im.onerror=bad; im.src=u; });
     try{   // radar cache tiles (zoom 7), re-projected onto a 120-mile square around the site
       const Z=7, n=1<<Z, tx=(lo+180)/360*n, ty=(1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n, st=Math.floor(Date.now()/120000);
-      const X0=Math.floor(tx-1), Y0=Math.floor(ty-1), big=document.createElement("canvas"); big.width=big.height=768; const bc=big.getContext("2d");
+      const X0=Math.floor(tx-1), Y0=Math.floor(ty-1), big=_rnBig||(_rnBig=document.createElement("canvas")); big.width=big.height=768; const bc=big.getContext("2d");
       const tiles=[]; let got=0; for(let i=0;i<3;i++) for(let j=0;j<3;j++) tiles.push(load(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/${Z}/${X0+i}/${Y0+j}.png?_=${st}`).then(im=>{ bc.drawImage(im,i*256,j*256); got++; }).catch(()=>{}));
       await Promise.all(tiles); if(got<9) throw new Error("radar tiles unavailable");
       // sample the 120-mile square: for each output pixel, find its lat/lon, then the source pixel
@@ -3831,7 +3832,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   const CleanTiles = L.TileLayer.extend({
     createTile(coords, done){ const tile=document.createElement("canvas"); const sz=this.getTileSize(); tile.width=sz.x; tile.height=sz.y; tile.className="rtile";
       const img=new Image(); img.crossOrigin="anonymous";
-      img.onload=()=>{ try{ const g=tile.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,sz.x,sz.y);
+      img.onload=()=>{ if(!tile.width) return; try{ const g=tile.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,sz.x,sz.y);
           if(window.RADAR_CLEAN){ const W=sz.x,H=sz.y, im=g.getImageData(0,0,W,H), d=im.data, keep=new Uint8Array(W*H);
             for(let i=0,p=0;i<d.length;i+=4,p++){ const a=d[i+3]; if(a<60) continue; const r=d[i],gg=d[i+1],b=d[i+2];
               // keep green or warmer: green (gg>r+20 && gg>b+20), yellow/orange (r>170&&gg>120&&b<120), red/magenta/white (r>150&&gg<130)
@@ -3844,8 +3845,10 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
             g.putImageData(im,0,0); }
           done(null,tile); }catch(e){ try{ tile.getContext("2d").drawImage(img,0,0,sz.x,sz.y); }catch(x){} done(null,tile); } };
       img.onerror=e=>done(e,tile); img.src=this.getTileUrl(coords); return tile; } });
+  // free a tile's canvas as soon as the map drops it (pan, zoom, old frames): iOS Safari caps total canvas memory and is slow to give it back
+  CleanTiles.addInitHook(function(){ this.on("tileunload tileabort",e=>{ const t=e.tile; if(t&&t.getContext){ t.width=t.height=0; } }); });
   const iem = (t, stamp) => new CleanTiles(`${IEM}nexrad-n0q-900913${t?"-"+t:""}/{z}/{x}/{y}.png?_=${stamp}`,{opacity:0,className:"rlayer",maxNativeZoom:capZ,updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1});
-  let layers=[], timer=null, mode="mosaic", refresh=null;
+  let layers=[], timer=null, mode="mosaic", refresh=null, inflight=null;   // inflight: a new frame set that is still loading
   window._radarLoop=false; try{ localStorage.removeItem("sdr-radar-loop"); }catch(e){}
   // on-map time stamp: day + time, big, on every mode
   const stampEl=document.createElement("div"); stampEl.className="rstamp"; document.getElementById("rmap").appendChild(stampEl);
@@ -3860,7 +3863,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       s.textContent=(stale&&when?"LAST FRAME "+when:when)+((k==="hires"||k==="vel")&&typeof RADAR_SITE!=="undefined"?" · "+RADAR_SITE:""); el.classList.toggle("stale",stale); };
     setInterval(paint,5000); setTimeout(paint,500); return {el,paint}; })();
   const src = document.getElementById("rd-src");
-  function clear(){ clearTimeout(timer); clearInterval(refresh); layers.forEach(l=>m.removeLayer(l)); layers=[]; }
+  function clear(){ clearTimeout(timer); clearInterval(refresh); layers.forEach(l=>m.removeLayer(l)); layers=[]; if(inflight){ inflight.forEach(l=>m.removeLayer(l)); inflight=null; } }
   // LOCAL: the NEXRAD site nearest the middle of the map (station list from the NWS), re-picked when you pan far.
   let STATIONS=null;
   const getStations=async()=>{ if(STATIONS) return STATIONS; try{ const j=await (await fetch("https://api.weather.gov/radar/stations?stationType=WSR-88D",{headers:{Accept:"application/geo+json"}})).json();
@@ -3883,7 +3886,9 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   let lastImg = Date.now(); window._noteRadarImg = ()=>{ lastImg = Date.now(); };
   setInterval(()=>{ if(Date.now()-lastImg > 15*60000) location.reload(); }, 60000);
   const bootAt = Date.now();
-  setInterval(()=>{ const c=document.getElementById("call"); const calm = c && !/action|headsup/.test(c.className); if(Date.now()-bootAt > 6*3600000 && calm) location.reload(); }, 5*60000);
+  setInterval(()=>{ const c=document.getElementById("call"); const calm = c && !/action|headsup/.test(c.className);
+    const away = document.visibilityState==="hidden" || !document.body.classList.contains("rfull-on");   // active weather: still reload, just not while the full-screen radar is open
+    if(Date.now()-bootAt > 6*3600000 && (calm || away)) location.reload(); }, 5*60000);
   function buildFrames(){
     const stamp=Math.floor(Date.now()/RADAR.refreshMs);
     // v115: every frame, including the newest, comes from the radar cache (the 1-km MRMS export was coming up blank on the live site)
@@ -3893,7 +3898,9 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
         let gone=false; const nx=()=>{ if(gone) return; gone=true; setTimeout(put,120); }; l.once("load",nx); setTimeout(nx,4000); };
       put(); }
     // v113 smooth loop: the new set replaces the old one only when every frame has its tiles (or after 8 s), so the loop never steps through a half-loaded picture
-    const old=layers; let pending=next.length; const done=()=>{ if(--pending>0) return; if(mode!=="mosaic"){ next.forEach(l=>m.removeLayer(l)); return; } layers=next; window._radarReady=true; old.forEach(l=>setTimeout(()=>m.removeLayer(l),300)); };
+    const old=layers; let pending=next.length; inflight=next;
+    const done=()=>{ if(--pending>0) return; if(inflight!==next){ if(layers!==next) next.forEach(l=>m.removeLayer(l)); return; }   // replaced or cleared while loading: drop it
+      inflight=null; if(mode!=="mosaic"){ next.forEach(l=>m.removeLayer(l)); return; } layers=next; window._radarReady=true; old.forEach(l=>setTimeout(()=>m.removeLayer(l),300)); };
     next.forEach(l=>{ let fired=false; const f=()=>{ if(fired) return; fired=true; done(); }; l.once("load",f); l.once("add",()=>setTimeout(f,8000)); setTimeout(f,60000); });
     if(!old.length){ layers=next; window._radarReady=false; }
   }
@@ -4126,6 +4133,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   let tIds=null; const SMALL=new Map(); let smallT=null;
   const getIds=async()=>{ if(tIds) return tIds; try{ const j=await (await fetch(TIGER+"?f=json")).json(); tIds=(j.layers||[]).filter(l=>/^(Incorporated Places|Census Designated Places)$/i.test(l.name)).map(l=>l.id); }catch(e){ tIds=[]; } return tIds; };
   async function loadSmall(){ if(m.getZoom()<8) return; const ids=await getIds(); if(!ids.length) return; const b=m.getBounds();
+    if(SMALL.size>4000){ const near=b.pad(1); SMALL.forEach((t,k)=>{ if(!near.contains([t.la,t.lo])) SMALL.delete(k); }); }   // keep the list from growing all day
     const env=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(x=>x.toFixed(3)).join(",");
     await Promise.all(ids.map(async id=>{ try{ const j=await (await fetch(`${TIGER}/${id}/query?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&resultRecordCount=3000&f=json`)).json();
       (j.features||[]).forEach(f=>{ const a=f.attributes||{}; const la=parseFloat(a.INTPTLAT||a.CENTLAT), lo=parseFloat(a.INTPTLON||a.CENTLON); if(!isFinite(la)||!isFinite(lo)) return;

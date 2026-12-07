@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="434";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="436";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -3644,7 +3644,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const mine = siteAlerts.features;
     const _fut=a=>{ if(window.SDR_SF&&a&&a.properties&&SDR_SF(a.properties.event)) return false; const o=a&&a.properties&&(a.properties.onset||a.properties.effective); return !!o&&+new Date(o)>Date.now()+6*3600e3; }, _ud=d=>{ d=new Date(d); const n=Math.round((new Date(+d).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5); return hhmm(d)+(n<=0?"":n===1?" tomorrow":" "+d.toLocaleDateString("en-US",{weekday:"long"})); };
     const _wr=ev=>{ const L=["Tornado Warning","Extreme Wind Warning","Flash Flood Warning","Severe Thunderstorm Warning","Hurricane Warning","Storm Surge Warning","Ice Storm Warning","Blizzard Warning","Winter Storm Warning","High Wind Warning","Flood Warning","Excessive Heat Warning","Extreme Heat Warning"]; const i=L.indexOf(ev); return i<0?L.length:i; };
-    const warn = mine.filter(a=>isWarn(a)&&!_fut(a)).sort((a,b)=>_wr(a.properties.event)-_wr(b.properties.event))[0], watch = mine.find(a=>isWatch(a)&&!_fut(a)), later = mine.find(a=>isWarn(a)&&_fut(a))||mine.find(a=>isWatch(a)&&_fut(a)&&a.properties.event!=="Special Weather Statement");
+    const warn = mine.filter(a=>isWarn(a)&&!_fut(a)).sort((a,b)=>_wr(a.properties.event)-_wr(b.properties.event))[0]||mine.find(a=>a.properties.event==="Tornado Watch"&&!_fut(a)), watch = mine.find(a=>isWatch(a)&&!_fut(a)), later = mine.find(a=>isWarn(a)&&_fut(a))||mine.find(a=>isWatch(a)&&_fut(a)&&a.properties.event!=="Special Weather Statement");
     const near = nearestWarning(seAlerts.features.filter(isWarn));
     const summer = RULES.summerMonths.includes(now.getMonth()+1);
     const laPct = summer ? RULES.headsUpPrecipPctSummer : RULES.headsUpPrecipPct;
@@ -3652,7 +3652,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const nextWet = hp.find(h=>(h.probabilityOfPrecipitation.value||0)>=RULES.headsUpPrecipPct);
     let key, why, nh, np, ni;
     if (warn) {
-      key="action"; why = `${warn.properties.event} until ${hhmm(new Date(warn.properties.ends||warn.properties.expires))}. ${(window.SDR_WARNDO&&SDR_WARNDO(warn.properties.event))||"Get crews and events under cover."}`;
+      key="action"; why = `${warn.properties.event} until ${hhmm(new Date(warn.properties.ends||warn.properties.expires))}. ${warn.properties.event==="Tornado Watch"?"Tornadoes are possible. Know where you would shelter and be ready to move fast if a warning is issued.":(window.SDR_WARNDO&&SDR_WARNDO(warn.properties.event))||"Get crews and events under cover."}`;
       ni="ts"; nh = `All clear after ${hhmm(new Date(warn.properties.ends||warn.properties.expires))}`; np = "Hold until the warning ends.";
     } else if (watch || soon || (near && near.d<=SITE.watchMi) || (window.RADAR_NEAR&&!window.RADAR_NEAR.none&&!window.RADAR_NEAR.light&&window.RADAR_NEAR.d<=SITE.watchMi)) {
       key="headsup"; const RN=window.RADAR_NEAR&&!window.RADAR_NEAR.none&&!window.RADAR_NEAR.light&&window.RADAR_NEAR.d<=SITE.watchMi?window.RADAR_NEAR:null;
@@ -5517,8 +5517,13 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
   function pop(txt,col,bb){ if([...toast.children].some(c=>c.dataset.t===txt)) return; const el=document.createElement("div"); el.className="tmsg"; el.dataset.t=txt; el.style.borderLeftColor=col; el.style.pointerEvents="auto"; el.style.cursor="pointer"; el.innerHTML=txt; toast.appendChild(el); setTimeout(()=>el.remove(),45000);
     el.addEventListener("click",e=>{ e.stopPropagation(); el.remove(); try{ if(bb) m.fitBounds([[bb[1],bb[0]],[bb[3],bb[2]]],{padding:[30,30],maxZoom:9}); }catch(_){} }); }
   function toastNew(first){ const st=a=>{ const s=new Set(); (a.nws&&a.nws.properties.areaDesc||"").replace(/,\s*([A-Z]{2})/g,(x,y)=>s.add(y)); return [...s].slice(0,3).join("/"); };
-    ITEMS.filter(i=>/^(Tornado Watch|Severe Thunderstorm Watch|Hurricane Watch|Tropical Storm Watch|Tornado Warning)$/.test(i.ev)&&visible(i)).forEach(i=>{ const id=(i.nws&&i.nws.id)||(i.wwa&&i.wwa.cap_id)||i.ev+i.ends; if(SEEN.has(id)) return; SEEN.add(id);
-      if(!first&&near(i.bbox)) pop(`NEW <b>${i.ev.toUpperCase()}</b>${st(i)?" · "+st(i):""}`, COLORS[i.ev]||"#fff", i.bbox); });
+    { const G=new Map(), wk=i=>{ const P=i.nws&&i.nws.properties||{}, v=String(((P.parameters||{}).VTEC||[])[0]||""), m=v.match(/\.([A-Z]{2})\.([AW])\.(\d{4})\./); if(m&&/Watch$/.test(i.ev)) return i.ev+"#"+m[3];
+        const n=String(P.headline||P.description||"").match(/WATCH\s+(\d{1,4})/i); if(n&&/Watch$/.test(i.ev)) return i.ev+"#"+(+n[1]); const w=i.wwa||{}; if(w.etn&&/Watch$/.test(i.ev)) return i.ev+"#"+(+w.etn);
+        return /Watch$/.test(i.ev)?i.ev+"@"+String(i.ends||"").slice(0,13):((i.nws&&i.nws.id)||(i.wwa&&i.wwa.cap_id)||i.ev+i.ends); };
+      ITEMS.filter(i=>/^(Tornado Watch|Severe Thunderstorm Watch|Hurricane Watch|Tropical Storm Watch|Tornado Warning)$/.test(i.ev)&&visible(i)).forEach(i=>{ const k=wk(i); if(!G.has(k)) G.set(k,[]); G.get(k).push(i); });
+      G.forEach((L,k)=>{ const ids=L.map(i=>(i.nws&&i.nws.id)||(i.wwa&&i.wwa.cap_id)||i.ev+i.ends); const fresh=!SEEN.has(k)&&!ids.every(id=>SEEN.has(id)); SEEN.add(k); ids.forEach(id=>SEEN.add(id)); if(!fresh||first) return;
+        const close=L.filter(i=>near(i.bbox)); if(!close.length) return; const S=new Set(); L.forEach(i=>st(i).split("/").filter(Boolean).forEach(x=>S.add(x))); const bb=close[0].bbox, sts=[...S].slice(0,4).join("/");
+        pop(`NEW <b>${L[0].ev.toUpperCase()}</b>${sts?" · "+sts:""}`, COLORS[L[0].ev]||"#fff", bb); }); }
     (window._MDS_ALL||[]).forEach(f=>{ const id="md"+f._num; if(SEEN.has(id)) return; SEEN.add(id); if(!first&&ON.md&&near(bboxOf(f.geometry))) pop(`NEW <b>STORMS ORGANIZING</b>${f._towns&&f._towns[0]?" · near "+f._towns[0]:""}`,"#FF8C1A"); }); }
   // v100: "NEW …" pop-ups only for the client's part of the country (within ~300 miles); the rest still draws on the map
   const near=bb=>{ if(!bb) return false; const v=(window.DASH&&DASH.venue&&DASH.venue())||{la:site[0],lo:site[1]}; const cx=(bb[0]+bb[2])/2, cy=(bb[1]+bb[3])/2; return Math.hypot((cx-v.lo)*Math.cos(v.la*Math.PI/180),cy-v.la)*69<=150; };
@@ -7019,7 +7024,7 @@ window.SDR_BASE = (function(){
 window.SDR_CAMS = (function(){
   if(!window.L||!document._rmap) return null; const m=document._rmap;
   const BASE=()=>(window.NBM_BASE||"https://chrisjustuswx2026.github.io/nbm-ranges");
-  let on=false; try{ on=localStorage.getItem("sdr-cams")==="1"; }catch(e){}
+  let on=false; try{ localStorage.removeItem("sdr-cams"); }catch(e){}
   let IDX=null, cells={}, loading={}, timer=null, openId=null;
   const G=L.layerGroup(); m.createPane("cams").style.zIndex=640; m.getPane("cams").style.pointerEvents="auto";
   // v112: dots are thumb-sized and grow with the zoom (20px at zoom 8 → 36px at zoom 12+); shown from zoom 8
@@ -7083,7 +7088,7 @@ window.SDR_CAMS = (function(){
     for(const id in MK){ if(!keep.has(id)&&!keepW.has(id)&&!(openId&&openId.id===id)){ G.removeLayer(MK[id]); delete MK[id]; } } }
   let t=null, armed=false; const T0=Date.now(); const sched=()=>{ clearTimeout(t); t=setTimeout(()=>{ if(armed) draw(); },200); };
   m.on("moveend zoomend",sched); m.on("zoomend",()=>{ const ic=icon(); for(const id in MK) MK[id].setIcon(ic); }); G.addTo(m);
-  function set(v){ on=!!v; try{ localStorage.setItem("sdr-cams",on?"1":"0"); }catch(e){} const b=document.getElementById("camtog"); if(b) b.setAttribute("aria-pressed",on);
+  function set(v){ on=!!v; const b=document.getElementById("camtog"); if(b) b.setAttribute("aria-pressed",on);
     const n=document.getElementById("camnote"); if(n) n.textContent=on?(m.getZoom()<WZ?"Zoom in to see cameras":m.getZoom()<CAMZ?"Zoom in more for road cameras":""):""; draw(); }
   // button in the overlay row
   const sel=document.getElementById("ovsel"), bar=sel&&sel.closest(".ovbar"); if(bar){ bar.insertAdjacentHTML("beforeend",`<span class="ovnote" id="camnote"></span>`); if(on&&sel.value==="none") sel.value="cams"; }
@@ -7361,7 +7366,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796477572";
+(function(){ let wrap=null, fr=null; const CHATV="1796599433";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -7642,8 +7647,8 @@ window.SDR_NOWFIRST=(r,H)=>{ if(!r||/moves in|by \d|winding|^more |continues|for
   function items(){ const v=venue(); if(!v) return []; const out=[];
     (window.ALERTS||[]).forEach((a,k)=>{ const P=a.properties||{}; const g=polys(a.geometry); const mine=!g.length||g.some(p=>inR(+v.lo,+v.la,p[0])); if(!mine) return;
       if(/Statement$/.test(P.event||"")&&!/^(Special Weather|Rip Current|Beach Hazards) Statement$/.test(P.event||"")) return;
-      const ev=String(P.event||""), rank=/Emergency/.test(ev)?6:/Warning/.test(ev)?5:/Watch/.test(ev)?3:/Statement$/.test(ev)?1.5:2;
-      const col=(window.ALERTINFO&&ALERTINFO.COLORS[ev])||(rank>=5?"#E5484D":rank>=3?"#F5B800":"#8A9BB8");
+      const ev=String(P.event||""), rank=/Emergency/.test(ev)?6:/Warning/.test(ev)?5:ev==="Tornado Watch"?5:/Watch/.test(ev)?3:/Statement$/.test(ev)?1.5:2;
+      const col=ev==="Tornado Watch"?"#FF6B70":(window.ALERTINFO&&ALERTINFO.COLORS[ev])||(rank>=5?"#E5484D":rank>=3?"#F5B800":"#8A9BB8");
       out.push({rank,col,h:ev,s:"Until "+hm(P.ends||P.expires)+day(P.ends||P.expires),k}); });
     const RN=window.RADAR_NEAR; if(RN&&!RN.none&&RN.kind==="storms"&&RN.d<=20) out.push({rank:4,col:"#F5A524",h:"Storms on radar",s:RN.d<3?"At the site now":`${Math.round(RN.d)} miles ${RN.dir}`,k:-4,radar:1});
     if(window._ltgHold) out.push({rank:5.5,col:"#E5484D",h:"Lightning nearby",s:"All-clear clock running",k:-1});

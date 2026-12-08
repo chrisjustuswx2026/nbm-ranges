@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="437";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="438";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -3632,7 +3632,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
 
     // ---- alerts near the site: polygon within 100 mi, or the site's own ----
     const nearList = seAlerts.features.filter(a => a.geometry).map(a=>({a, d: nearestWarning([a]).d})).filter(x=>x.d<=100).sort((x,y)=>x.d-y.d).map(x=>x.a);
-    const mineIds = new Set(siteAlerts.features.map(a=>a.id)); siteAlerts.features.forEach(a=>{ if(!nearList.find(b=>b.id===a.id)) nearList.unshift(a); });
+    const mineIds = new Set(siteAlerts.features.map(a=>a.id)); window.SDR_MINEIDS = mineIds; siteAlerts.features.forEach(a=>{ if(!nearList.find(b=>b.id===a.id)) nearList.unshift(a); });
     window.ALERTS = nearList; window.ALERTINFO.list(nearList, $("alist")); window.dispatchEvent(new Event("alerts-ready"));
     // crawl: alerts near Clemson first, then Clemson's own forecast
     const fc = dp.slice(0,7).map(x=>`<b style="color:var(--fg)">${x.name.toUpperCase()}</b> ${x.shortForecast} · ${x.isDaytime?"High":"Low"} ${x.temperature}<em>•</em>`).join("");
@@ -6097,7 +6097,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     box.innerHTML=MAPROOM.svg(area,720,380,[{features:feats,style}],{points:pt})+`<span class="bcap">${cap2} · ${new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span>`; box.hidden=false; }
   function show(b){ if(!b) return; const hl=$q(".hl"); if(hl) hl.textContent=b.title;
     const p=hl&&hl.nextElementSibling; if(p&&p.tagName==="P"){ const fsum=t=>t?t.replace(/^Our forecast:\s*/,"").replace(/^(.)/,m=>m.toUpperCase()):""; p.textContent=b.team?(b.sub||b.sum):(b.sub&&b.sum?`${b.sub} ${fsum(b.sum)}`:(b.sub||fsum(b.sum))); p.className="bsub"; if(!pane.querySelector(".bhero")) p.insertAdjacentHTML("afterend",'<div class="bhero" hidden></div><div class="k bdet">THE DETAILS</div>'); }
-    hero(b.daily?Object.assign({},b,{hero:null}):b); const _sheet=!!(b.daily||(!b.team&&b.cat&&b.cat!=="UPDATE")); pane.classList.toggle("bdaily-on",_sheet); { const o=pane.querySelector(".bdx"); if(o) o.remove(); } if(_sheet) richDaily(b).catch(e=>{ console.warn("richDaily",e); pane.classList.remove("bdaily-on"); });
+    hero(b.daily?Object.assign({},b,{hero:null}):b); const _old=!!(b.daily&&LIST.some(x=>x.daily&&(x.t||0)>(b.t||0))), _sheet=!_old&&!!(b.daily||(!b.team&&b.cat&&b.cat!=="UPDATE"));   /* v438 */ pane.classList.toggle("bdaily-on",_sheet); { const o=pane.querySelector(".bdx"); if(o) o.remove(); } if(_sheet) richDaily(b).catch(e=>{ console.warn("richDaily",e); pane.classList.remove("bdaily-on"); });
     const mt=$q(".meters"); if(mt){ if(b.meters&&b.meters.length&&!b.team){ mt.className="meters mx"; mt.innerHTML=b.meters.map(([k,n])=>`<div class="mtx"><span>${k}</span><b class="l${n}">${n}/5</b><i>${[1,2,3,4,5].map(j=>`<em class="${j<=n?"on c"+j:""}"></em>`).join("")}</i></div>`).join(""); mt.hidden=false; const pp=$q(".bsub"); if(pp) pp.insertAdjacentElement("afterend",mt); } else mt.hidden=true; } const tm=$q(".timing"); if(tm){ tm.textContent=b.timing||""; tm.hidden=!b.timing; }
     const ul=$q("ul.bul"); if(ul) ul.innerHTML=[...b.lines, ...details(b.dayIdx), ...(b.team&&b.sub&&b.sum?[b.sum]:[])].map(x=>`<li>${x}</li>`).join(""); if(ul&&tm) ul.insertAdjacentElement("afterend",tm);
     let oe=pane.querySelector(".bout"); if(ul){ if(!oe){ oe=document.createElement("p"); oe.className="bout"; } (tm&&!tm.hidden?tm:ul).insertAdjacentElement("afterend",oe); oe.textContent=b.outro||""; oe.hidden=!b.outro; }
@@ -6239,9 +6239,9 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     let ALM=null; try{ if(quietDay&&window.SDR_ALMPICK) ALM=await Promise.race([SDR_ALMPICK(),new Promise(r=>setTimeout(()=>r(null),5000))]); if(ALM&&ALM.p&&(!window.SDR_ALMMILE||SDR_ALMMILE(ALM.n))) pv=ALM.p.charAt(0).toUpperCase()+ALM.p.slice(1)+", and counting."; else ALM=null; }catch(e){ ALM=null; }
     // v367 storm reports can power the line too: a long quiet stretch, on its milestone day only, and only when it is calm
     try{ if(!pv&&quietDay&&window.SDR_CALM&&SDR_CALM()&&window.SDR_LSR&&SDR_LSR.sinceLast){ const q=SDR_LSR.sinceLast(); if(q&&[30,45,60,90,120,150,180].includes(q.n)) pv=`It has been ${q.n} days since the last severe weather report within ${q.mi} miles.`; } }catch(e){}
-    const b={ t:Date.now(), expires:+e, cat:"DAILY", title:(()=>{ try{ const a=(typeof _active==="function"?_active():[]).find(x=>/\b(Advisory|Warning|Watch)\b/.test(x.title||"")); if(a) return String(a.title).replace(/\.$/,""); }catch(e){} return nh; })(),
+    const b={ t:Date.now(), expires:+e+6*864e5, cat:"DAILY", title:(()=>{ try{ const a=(typeof _active==="function"?_active():[]).find(x=>/\b(Advisory|Warning|Watch)\b/.test(x.title||"")); if(a) return String(a.title).replace(/\.$/,""); }catch(e){} return nh; })(),
       sub:quietDay?`A quiet day for ${city}.${pv?" "+pv:""}`:((document.getElementById("nx-p")||{}).textContent||"").trim(), sum:"", timing:c.timing, bottom:c.bottom, lines:L, hero, daily:1, slot, alm:ALM?{p:ALM.p,n:ALM.n,key:ALM.key}:null };
-    LIST=LIST.filter(x=>x.cat!=="DAILY"); LIST.push(b); LIST.sort((a,z)=>z.t-a.t); save(); }
+    LIST.push(b); LIST.sort((a,z)=>z.t-a.t); save(); }   // v438 earlier daily briefings stay in the list (they used to be deleted here)
   // ---------------- v182 one-page daily sheet ----------------
   let _rdTok=0;
   // v191: print the briefing pages on their own (a clean window with just the sheets, each shrunk to fit one letter page)
@@ -6659,7 +6659,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     const before=sig(LIST); LIST=LIST.filter(x=>!x.srv); arr.forEach(x=>LIST.push(Object.assign({},x,{team:true,srv:true}))); LIST.sort((a,b)=>(_rank(b)-_rank(a))||((b.t||0)-(a.t||0))); save();
     if(before!==sig(LIST)){ library(); const cur=window._curBrief; if(cur&&cur.srv){ const n=LIST.find(x=>x.srv&&x.id===cur.id); if(n){ show(n); return; } }
       if(!window._briefPinned) show(lead()||quiet()); } };
-  window.BRIEF={ run, list:()=>LIST, lib:()=>{ try{ save(); }catch(e){} library(); }, show:b=>{ window._briefPinned=true; show(b); } };
+  window.BRIEF={ run, list:()=>LIST, add:b=>{ if(!b) return; LIST.unshift(b); LIST.sort((a,b2)=>(_rank(b2)-_rank(a))||((b2.t||0)-(a.t||0))); save(); library(); },   /* v438 What's Next writes a briefing when none covers its headline */  lib:()=>{ try{ save(); }catch(e){} library(); }, show:b=>{ window._briefPinned=true; show(b); } };
   setTimeout(run,5000); setInterval(run,10*60000);
 })();
 </script>
@@ -12137,7 +12137,7 @@ html.snscene body>*:not(#snscene){display:none!important}
   document.addEventListener("click",e=>{ if(e.defaultPrevented) return; const c=e.target.closest&&e.target.closest("#next, #st-why"); if(!c||e.target.closest("a,button,.nxpill,summary,input,select")) return; let a=mine();
     // v374 What's Next opens the alert its headline is about (snow line -> the winter alert, freeze line -> the freeze alert); a headline about something else opens the briefing
     if(c.id==="next"){ try{ const fam=t=>/snow|\bice\b|\bicy\b|sleet|winter|wintry|blizzard|freezing rain/i.test(t)?"w":/freez|frost|cold|chill/i.test(t)?"c":/storm|tornado|severe|thunder/i.test(t)?"s":/flood|\brain/i.test(t)?"r":/wind/i.test(t)?"g":/heat|\bhot\b/i.test(t)?"h":/fog/i.test(t)?"f":"";
-        const hf=new Set([(document.getElementById("nx-h")||{}).textContent||""].concat([...document.querySelectorAll("#nxb li")].map(li=>li.textContent)).map(fam)); const m=covering().find(x=>{ const k=fam(x.properties.event||""); return k&&hf.has(k); }); a=m||null; }catch(_){} }
+        const hf=new Set([(document.getElementById("nx-h")||{}).textContent||""].concat([...document.querySelectorAll("#nxb li")].map(li=>li.textContent)).map(fam)); const m=covering().filter(x=>x.geometry||(window.SDR_MINEIDS&&SDR_MINEIDS.has(x.id))).find(x=>{ const k=fam(x.properties.event||""); return k&&hf.has(k); });   /* v438 */ a=m||null; }catch(_){} }
     if(a){ e.preventDefault(); open(a); return; } if(c.id==="next"&&window.SDR_NXGO&&SDR_NXGO()){ e.preventDefault(); return; } if(c.id==="next"){ const t=document.querySelector('.tabs button[data-pane="briefing"]'); if(t){ t.click(); scrollTo(0,0); } } });
   // v350 one snow number everywhere: the hour-by-hour list on Home, the day details and the road line use the same hourly snow as the briefing
   const stamp=H=>{ try{ const B=blendNow(venue()); if(!B||!H||!H.length) return false; const M=new Map(B.map(h=>[Math.round(+new Date(h.t)/3600e3),h])); let n=0; H.forEach(h=>{ const b=M.get(Math.round(+new Date(h.t)/3600e3)); if(b){ if(h._sn0===undefined) h._sn0=h.snow;
@@ -12794,7 +12794,9 @@ window.SDR_ALMPIC=async function(pane,b){ try{ const A=window.SDR_ALMANAC; if(!A
     const hrs=e=>(e.t-now)/36e5, pass=e=>e.i<=3?e.s>=35:e.i<=6?e.s>=45:e.s>=70;
     // The first two lines only have to matter. A third has to be big (or be the one pattern line: warmer, colder, drier). A fourth has to be big, full stop.
     const soft=e=>/temp|dry/.test(e.fam), BIG=55;
-    const C=E.filter(pass), nearAll=C.filter(e=>hrs(e)<=54).sort((a,b)=>b.s-a.s), near=nearAll.filter((e,n)=>n<2||(n===2&&e.s>=BIG));
+    // v438 weather today, tonight or tomorrow always gets a line (Chris: "anything in the next 2 days"); bigger things later in the week make room
+    const in2d=e=>e.i<=1&&!soft(e);
+    const C=E.filter(pass), nearAll=C.filter(e=>hrs(e)<=54).sort((a,b)=>b.s-a.s), near=nearAll.filter((e,n)=>n<2||(n===2&&e.s>=BIG)||in2d(e));
     const later=C.filter(e=>!nearAll.includes(e)||(soft(e)&&!near.includes(e))).map(e=>Object.assign(e,{ds:e.s-3*Math.max(0,e.i-2)})).filter(e=>e.ds>=36).sort((a,b)=>b.ds-a.ds);
     let picks=near.slice();
     later.forEach(e=>{ const n=picks.length; if(n>=4) return; if(soft(e)&&picks.filter(soft).length>=1) return; if(n>=3&&e.s<BIG) return; if(n===2&&e.s<BIG&&!soft(e)) return; picks.push(e); });
@@ -12811,7 +12813,7 @@ window.SDR_ALMPIC=async function(pane,b){ try{ const A=window.SDR_ALMANAC; if(!A
     const LV={clear:0,headsup:1,action:2}, big=e=>LV[e.lvl||"clear"]*100+e.s-(soft(e)?40:0), need=e=>LV[e.lvl||"clear"]>=1||e.s>=BIG;
     { const real=picks.filter(e=>!soft(e));
       if(real.length||lead){ const n0=real.length+(lead?1:0), extra=picks.filter(e=>soft(e)&&e.fam!=="dry"&&(n0<2||e.s>=BIG)).sort((a,b)=>b.s-a.s).slice(0,1); picks=real.concat(n0<3?extra:[]); }
-      const L=lead?1:0; picks=picks.slice().sort((a,b)=>big(b)-big(a)||a.t-b.t).filter((e,n)=>n+L<2||(n+L===2&&need(e)));
+      const L=lead?1:0; picks=picks.slice().sort((a,b)=>big(b)-big(a)||a.t-b.t).filter((e,n)=>n+L<2||(n+L===2&&need(e))||in2d(e));
       picks.sort((a,b)=>a.t-b.t);
       if(lead) picks.unshift(lead); }
     if(!picks.length){ const s0=ctx.nowWet?1:0, dryAll=days.filter(d=>d.i>=s0).every(d=>d.pp<30), reach=Math.min(last,6); let e=s0; while(e<=last&&at(e)&&at(e).pp<30) e++;   // v377 what is falling now is not counted against "dry"
@@ -13405,11 +13407,21 @@ window.SDR_ONEBRIEF=(function(){
 window.SDR_NXGO=function(){ try{
   const head=((document.getElementById("nx-h")||{}).textContent||"").trim(); if(!head) return false;
   const fam=t=>/snow|\bice\b|\bicy\b|sleet|winter|wintry|blizzard|freezing rain/i.test(t)?"w":/freez|frost|cold|chill/i.test(t)?"c":/storm|tornado|severe|thunder/i.test(t)?"s":/flood|\brain|shower/i.test(t)?"r":/wind|gust|breez/i.test(t)?"g":/heat|\bhot\b|warm/i.test(t)?"h":/fog/i.test(t)?"f":"";
-  const f=fam(head); if(!f) return false;
+  const f=fam(head);
   const L=((window.BRIEF&&BRIEF.list&&BRIEF.list())||[]).filter(x=>x&&x.local!==false&&Date.now()-(x.t||0)<24*3600e3);
-  const b=L.find(x=>fam(String(x.title||""))===f);
-  if(b){ const t=document.querySelector('.tabs button[data-pane="briefing"]'); if(t) t.click(); BRIEF.show(b); scrollTo(0,0); return true; }
+  // v438 always a briefing: the one with this exact headline, else a recent one about the same thing, else a new one written from the card
+  const tab=()=>{ const t=document.querySelector('.tabs button[data-pane="briefing"]'); if(t) t.click(); };
+  let b=L.find(x=>String(x.title||"").trim()===head)||(f?L.find(x=>fam(String(x.title||""))===f):null);
+  if(b){ tab(); BRIEF.show(b); scrollTo(0,0); return true; }
   const D=(window.STRIPS&&STRIPS.days&&STRIPS.days())||[]; let di=0; const W=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  if(/\btomorrow\b/i.test(head)) di=1; else { const m=head.toLowerCase().match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/); if(m){ const k=D.findIndex(x=>x&&x.date&&new Date(x.date).getDay()===W.indexOf(m[1])&&!/tonight/i.test(String(x.d||""))); if(k>=0) di=k; } }
+  if(window.BRIEF&&BRIEF.add){ const nx=document.getElementById("next"), tx=el=>((el&&el.textContent)||"").replace(/\s+/g," ").trim(), esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    const win=tx(nx&&nx.querySelector(".nxwin")), p=tx(document.getElementById("nx-p")), then=[...(nx?nx.querySelectorAll("#nx-notes li, #nxb li"):[])].map(tx).filter(Boolean);
+    const lines=[]; if(win) lines.push(`<b>Timing:</b> ${esc(win)}.`); then.forEach(t=>lines.push(`<b>After that:</b> ${esc(t)}.`));
+    b={ t:Date.now(), expires:Date.now()+36*3600e3, cat:"UPDATE", title:head, sub:p||win||"", sum:"", timing:"", lines, dayIdx:D[di]?di:null, nxgo:1,
+      bottom:"We're watching it and will update you if the forecast changes." };
+    BRIEF.add(b); tab(); BRIEF.show(b); scrollTo(0,0); return true; }
+  if(!f) return false;
   if(/\btomorrow\b/i.test(head)) di=1; else { const m=head.toLowerCase().match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/); if(m){ const k=D.findIndex(x=>x&&x.date&&new Date(x.date).getDay()===W.indexOf(m[1])&&!/tonight/i.test(String(x.d||""))); if(k>=0) di=k; } }
   const row=document.querySelector(`#days .drow[data-i="${di}"]`)||document.querySelector('#days .drow[data-i="0"]'); if(!row) return false;
   const home=document.querySelector('.tabs button[data-pane="overview"]'); if(home&&!home.classList.contains("on")&&home.getAttribute("aria-selected")!=="true") home.click();
@@ -13769,4 +13781,21 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
 <script>(function(){ const go=()=>{ const m=document._rmap; if(!m||m._v429) return setTimeout(go,1000); m._v429=1;
   m.on("popupopen",e=>{ if(e.popup&&/campop/.test(e.popup.options.className||"")) document.body.classList.add("camopen"); });
   m.on("popupclose",e=>{ if(e.popup&&/campop/.test(e.popup.options.className||"")) document.body.classList.remove("camopen"); }); }; go(); })();</script>
+<script>
+/* v438: a warning line always opens the radar with that warning drawn and its box open.
+   The line names the alert ("Flood Warning 29 miles away (Henderson, NC)", "Wind Advisory until 4 PM"); the place in brackets picks the right one
+   when several share a name. Lines that name no alert (lightning, rain nearby) keep their own tap. */
+(function(){
+  const pick=t=>{ t=String(t||"").replace(/\s+/g," ").trim(); const lt=t.toLowerCase(); if(!t) return null;
+    const L=(window.ALERTS||[]).filter(a=>a&&a.properties&&a.properties.event);
+    let hit=L.filter(a=>lt.indexOf(String(a.properties.event).toLowerCase())>=0).sort((x,y)=>y.properties.event.length-x.properties.event.length);
+    if(!hit.length&&/\bwarning\b/i.test(t)) hit=L.filter(a=>/Warning$/.test(a.properties.event));   /* "Nearest warning 29 miles away" */
+    if(!hit.length) return null; const ev=hit[0].properties.event, same=hit.filter(a=>a.properties.event===ev);
+    const pm=t.match(/\(([^)]+)\)/), pl=pm?pm[1].split(",")[0].trim().toLowerCase():"";
+    return (pl&&same.find(a=>String(a.properties.areaDesc||"").toLowerCase().indexOf(pl)>=0))||same.find(a=>window.SDR_MINEIDS&&SDR_MINEIDS.has(a.id))||same[0]; };
+  window.addEventListener("click",e=>{ try{ const w=e.target.closest&&e.target.closest("#nowx .nxwhy, #st-why"); if(!w||!window.SDR_WARNGO) return;
+    const a=pick(w.textContent); if(!a) return; e.preventDefault(); e.stopImmediatePropagation();
+    Promise.resolve(SDR_WARNGO(a)).then(ok=>{ if(!ok&&window.SDR_ALERTBRIEF) SDR_ALERTBRIEF.open(a); }); }catch(_){} },true);
+})();
+</script>
 </body></html>

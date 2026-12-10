@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="438";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+<script>window.SDR_VER="439";</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -10686,7 +10686,7 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
     const o=document.getElementById("pane-overview"); const tail=[...o.children].filter(e=>e.matches(".p-chat,.notes")); const last=[...o.children].filter(e=>!tail.includes(e)&&e!==g).pop(); if(last&&last.nextElementSibling!==g) last.insertAdjacentElement("afterend",g); }
 
   // ---- Schedule Watch: the hero next to chat
-  function pill(e){ const r=e.r; if(!r) return ["hold","Checking"]; if(r.long) return ["hold","Long range"]; if(r.lv===0) return ["ok","All clear"];
+  function pill(e){ const r=e.r; if(!r) return ["hold","Checking"]; if(r.long) return ["hold","Long range"]; if(r.nf) return ["hold","Place not found"];   /* v439 */ if(r.lv===0) return ["ok","All clear"];
     const t=String(r.reason||"").toLowerCase(), what=/storm|thunder/.test(t)?"storms":/snow|ice|sleet|freez/.test(t)?"snow":/heat|hot/.test(t)?"heat":/cold|frost|chill/.test(t)?"cold":/wind|gust/.test(t)?"wind":/rain|shower|wet/.test(t)?"rain":"";
     return r.lv===2?["act",what==="storms"?"Storms likely":"Take action"]:["warn",what?"Watching "+what:"Heads up"]; }
   function addOpen(){ if(window.SDR_GLANCE) SDR_GLANCE.open("sched"); setTimeout(()=>{ const n=document.getElementById("sw-say"); if(n){ n.scrollIntoView({block:"center"}); try{ n.focus({preventScroll:true}); }catch(x){} } },350); }
@@ -10896,7 +10896,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     const W=H.filter(h=>h.t>=s-30*60e3&&h.t<en); if(!W.length) return null;
     const pop=Math.max(...W.map(h=>h.pop)), th=W.some(h=>h.code>=95), snow=W.some(h=>(h.code>=71&&h.code<=77)||h.code===85||h.code===86), fz=W.some(h=>h.code===56||h.code===57||h.code===66||h.code===67);
     const gust=Math.round(Math.max(...W.map(h=>h.gust))), hi=Math.round(Math.max(...W.map(h=>h.temp))), lo=Math.round(Math.min(...W.map(h=>h.temp)));
-    const wet=W.filter(h=>h.pop>=Math.max(30,pop-10)); const win=wet.length&&wet.length<W.length?`${H12(new Date(wet[0].t).getHours())}–${H12((new Date(wet[wet.length-1].t).getHours()+1)%24)}`:"";
+    const wet=W.filter(h=>h.pop>=Math.max(30,pop-25)); const win=wet.length&&wet.length<W.length?`${H12(new Date(wet[0].t).getHours())}–${H12((new Date(wet[wet.length-1].t).getHours()+1)%24)}`:"";
     const far=s-Date.now()>7*864e5;
     let lv=0; const why=[];
     if(th&&pop>=50){ lv=2; why.push(`Storms likely (${r10(pop)}%)`); } else if(th){ lv=Math.max(lv,1); why.push(`Storms possible (${r10(pop)}%)`); }
@@ -10981,10 +10981,17 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   function parse(txt,fname){ if(/BEGIN:VCALENDAR|BEGIN:VEVENT/.test(txt)) return fromICS(txt); if(/\.csv$|\.tsv$/i.test(fname||"")||/^[^\n]*(date|time|event)[^\n]*,/i.test(txt)) return fromCSV(txt); return String(txt).split(/\r?\n/).map(fromLine).filter(Boolean); }
 
   // ---------- places ----------
-  const GEO={}; async function geo(place){ if(!place) return null; place=String(place).trim().replace(/^(.+?)\s+([A-Za-z]{2})$/,"$1, $2"); if(GEO[place]) return GEO[place];
-    const [c,st]=place.split(",").map(x=>x.trim()); try{ const j=await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(c)}&count=10&language=en&format=json&countryCode=US`)).json();
-      const AB={AL:"Alabama",AR:"Arkansas",AZ:"Arizona",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",IA:"Iowa",ID:"Idaho",IL:"Illinois",IN:"Indiana",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",MA:"Massachusetts",MD:"Maryland",ME:"Maine",MI:"Michigan",MN:"Minnesota",MO:"Missouri",MS:"Mississippi",MT:"Montana",NC:"North Carolina",ND:"North Dakota",NE:"Nebraska",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NV:"Nevada",NY:"New York",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VA:"Virginia",VT:"Vermont",WA:"Washington",WI:"Wisconsin",WV:"West Virginia",WY:"Wyoming"};
-      const R=(j.results||[]).find(r=>!st||r.admin1===AB[(st||"").toUpperCase()])||(j.results||[])[0]; if(!R) return null; return GEO[place]={la:R.latitude,lo:R.longitude}; }catch(e){ return null; } }
+  const GEO={}; async function geo(place){ if(!place) return null; place=String(place).trim().replace(/^(.+?)\s+([A-Za-z]{2})$/,"$1, $2"); if(GEO[place]!==undefined) return GEO[place];
+    // v439 anywhere in the world: US first when the place names a state (or is one word), else worldwide, matched on the country or region given ("Bannerman Town, Eleuthera, Bahamas")
+    const AB={AL:"Alabama",AR:"Arkansas",AZ:"Arizona",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",IA:"Iowa",ID:"Idaho",IL:"Illinois",IN:"Indiana",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",MA:"Massachusetts",MD:"Maryland",ME:"Maine",MI:"Michigan",MN:"Minnesota",MO:"Missouri",MS:"Mississippi",MT:"Montana",NC:"North Carolina",ND:"North Dakota",NE:"Nebraska",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NV:"Nevada",NY:"New York",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VA:"Virginia",VT:"Vermont",WA:"Washington",WI:"Wisconsin",WV:"West Virginia",WY:"Wyoming"};
+    const parts=place.split(",").map(x=>x.trim()).filter(Boolean), last=parts[parts.length-1]||"", stName=AB[last.toUpperCase()]||Object.values(AB).find(n=>n.toLowerCase()===last.toLowerCase())||null;
+    const usHint=parts.length===1||!!stName||/^(usa?|united states)$/i.test(last); let failed=false;
+    const q=async(name,us)=>{ try{ const j=await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json${us?"&countryCode=US":""}`)).json(); return j.results||[]; }catch(e){ failed=true; return []; } };
+    const has=(r,t)=>{ t=t.toLowerCase(); return [r.country,r.admin1,r.admin2,r.admin3,r.country_code].some(x=>x&&String(x).toLowerCase()===t); };
+    let R=null; if(usHint){ const L=await q(parts[0],true); R=L.find(r=>!stName||r.admin1===stName)||L[0]||null; }
+    for(let i=0;i<parts.length&&!R;i++){ if(stName&&i===parts.length-1) break; const rest=parts.filter((_,k)=>k!==i); const L=await q(parts[i],false); R=(rest.length?L.find(r=>rest.some(t=>has(r,t))):L[0])||null; }
+    if(!R){ if(!failed) GEO[place]=null; return null; } return GEO[place]={la:R.latitude,lo:R.longitude}; }
+  window.SDR_SWGEO=geo;
 
   // ---------- the panel ----------
   let EV=load(), busy=false;
@@ -11013,12 +11020,13 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   window.SDR_SWLONG={at:longAt,txt:leanTxt};
 
   async function check(){ if(busy) return; busy=true; const v=home(); let changed=false;
+    try{ if(!localStorage.getItem("sdr-sw-geo439")){ EV.forEach(e=>{ if(e.place&&e.ll){ delete e.ll; delete e.r; } }); localStorage.setItem("sdr-sw-geo439","1"); changed=true; } }catch(x){}
     try{ if(!localStorage.getItem("sdr-sw-pin418")){ EV.forEach(e=>{ if(!e.ll&&!e.place){ e.ll=[v.la,v.lo]; e.pn=v.name; e.n={}; e.h=[]; } }); localStorage.setItem("sdr-sw-pin418","1"); changed=true; } }catch(x){}
     for(const e of rows()){ const s=+new Date(e.start); if(s-Date.now()>16*864e5){ continue; }
-      if(s-Date.now()>10*864e5){ let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll) ll=[v.la,v.lo];
+      if(s-Date.now()>10*864e5){ let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll&&e.place){ e.r={lv:null,pop:null,nf:1,reason:"Can't find this place on the map"}; changed=true; continue; } if(!ll) ll=[v.la,v.lo];
         const L=await longAt(ll,s); const lean=L?`${L.T?L.T.c:"near"}/${L.P?L.P.c:"near"}`:null;
         e.r={long:true,lv:0,pop:null,lean,reason:L?`Long range · ${leanTxt(L)}`:"Long range · first look 14 days out"}; watch(e,e.r); changed=true; continue; }
-      let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll) ll=[v.la,v.lo];
+      let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll&&e.place){ e.r={lv:null,pop:null,nf:1,reason:"Can't find this place on the map"}; changed=true; continue; } if(!ll) ll=[v.la,v.lo];
       const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
     if(changed) save(EV); render(); busy=false; }
   function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); render(); check(); return n; }
@@ -11297,10 +11305,10 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
 
   // ---------- the words ----------
   function words(e,R,W,far){ const n=e.name, sh=sky(W), clear=!R.lv, rng=R.lo===R.hi?`${R.hi}°`:`${R.lo}–${R.hi}°`;
-    const wet=W.filter(h=>h.pop>=Math.max(30,R.pop-10)), win=wet.length&&wet.length<W.length?`, mainly ${H12(wet[0].t)}–${H12(wet[wet.length-1].t+3600e3)}`:"";
+    const wet=W.filter(h=>h.pop>=Math.max(30,R.pop-25)), win=wet.length&&wet.length<W.length?`, mainly ${H12(wet[0].t)}–${H12(wet[wet.length-1].t+3600e3)}`:"";
     const feel=Math.round(Math.max(...W.map(h=>h.feel==null?h.temp:h.feel))), feelLo=Math.round(Math.min(...W.map(h=>h.feel==null?h.temp:h.feel)));
     const snow=W.some(h=>isSnow(h.code)&&h.pop>=30), ice=W.some(h=>isIce(h.code)&&h.pop>=30);
-    let k="good", head=`Looking good for ${n}`, sub=`${sh}, ${rng}${R.pop<20?", dry":R.pop<40?", mostly dry":""}.`, act="No changes needed. We'll keep watching and tell you if anything changes.";
+    let k="good", head=`Looking good for ${n}`, sub=/rain|drizzle|shower|storm|snow|sleet/i.test(sh)?`Light ${/snow|sleet/i.test(sh)?"snow":"rain"} possible, ${rng}.`:`${sh}, ${rng}${R.pop<20?", dry":R.pop<40?", mostly dry":""}.`, act="No changes needed. We'll keep watching and tell you if anything changes.";
     if(R.th&&R.pop>=30){ k="storm"; head=`Storms ${R.pop>=50?"likely":"possible"} during ${n}`; sub=`${R.pop}% chance${win}. Lightning is the main risk.`; act=R.lv>=2?"Plan to move everyone indoors at the first rumble of thunder, and wait 30 minutes after the last before heading back out.":"Keep an eye on the sky. If thunder roars, go indoors and wait 30 minutes after the last rumble."; }
     else if((snow||ice)&&R.pop>=30){ k="snow"; head=`${ice?"Freezing rain":"Snow"} ${R.pop>=60?"likely":"possible"} for ${n}`; sub=`${R.pop}% chance${win}, ${rng}.`; act="Roads and walkways could be slick. Allow extra time getting there, or have a backup date."; }
     else if(R.pop>=40){ k="rain"; head=`Rain ${R.pop>=60?"likely":"possible"} during ${n}`; sub=`${R.pop}% chance${win}${(R.qpf||0)>=0.05?`, about ${inch(R.qpf)}`:""}. ${rng}.`; act=R.lv>=2||R.pop>=70?"Have a rain plan ready: a covered spot or a backup time.":"Bring rain gear; a short delay is possible."; }
@@ -11312,7 +11320,8 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
 
   // ---------- build the page ----------
   async function build(id){ const e=(window.SDR_SW?SDR_SW.list():[]).find(x=>x.id===id); if(!e) return null;
-    const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; const ll=e.ll||[+v.la||34.85,+v.lo||-82.39]; const H=await window.SDR_SWWX(ll[0],ll[1]); if(!H) return null;
+    const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; if(!e.ll&&e.place&&window.SDR_SWGEO){ const g=await SDR_SWGEO(e.place); if(g) e.ll=[g.la,g.lo]; else return {nf:1,html:`<p style="font:16px/1.45 -apple-system,Arial;color:#33415C;padding:24px">We couldn't find <b>${esc(e.place)}</b> on the map, so there's no forecast for it yet.<br><br>Try the nearest town and country, like <b>Rock Sound, Bahamas</b>.</p>`}; }   /* v439: never the home site's weather for a place we can't find */
+    const ll=e.ll||[+v.la||34.85,+v.lo||-82.39]; const H=await window.SDR_SWWX(ll[0],ll[1]); if(!H) return null;
     const s=+new Date(e.start), en=e.end?+new Date(e.end):s+2*3600e3, far=s-Date.now()>7*864e5||!H.some(h=>h.t>=s);
     if(s-Date.now()>10*864e5) return buildLong(e,ll,H,s,en,v);
     const R=SDR_SW.rate(e,H)||e.r||{lv:0,pop:0,hi:0,lo:0,gust:0}; const W0=H.filter(h=>h.t>=s-30*60e3&&h.t<en); R.qpf=W0.reduce((a,h)=>a+(h.qpf||0),0);

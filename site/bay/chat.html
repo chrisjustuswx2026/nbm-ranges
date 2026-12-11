@@ -606,10 +606,21 @@ var SDR_ENGINE=(function(){
   function ts(label){var d=document.createElement("div");d.className="ts";d.innerHTML=label;M.appendChild(d);lastSide="";}
   function sender(n){var d=document.createElement("div");d.className="who-l";d.textContent=/Forecast Desk/.test(n)?"SDR Forecast Desk · automated answer":n+(/Meteorologist team|Division|Weather Intelligence/.test(n)?"":" · Meteorologist");M.appendChild(d);}
   function clearStatus(){var s=M.querySelector(".status");if(s)s.remove();}
+  /* v442 chat history: each conversation is kept on this phone (last 80 messages, 30 days) and shown again when the chat opens */
+  var RESTORING=false; function LOGK(){ return "sdr-chatlog-"+(siteName()||"site"); }
+  function logGet(){ try{ var a=JSON.parse(localStorage.getItem(LOGK())||"[]"); var cut=Date.now()-30*864e5; return a.filter(function(x){ return x&&x.t>cut; }); }catch(e){ return []; } }
+  function logPut(side,html,from){ if(RESTORING) return; try{ var a=logGet(); a.push({s:side,h:String(html||"").slice(0,6000),f:from||"",t:Date.now()}); localStorage.setItem(LOGK(),JSON.stringify(a.slice(-80))); }catch(e){} }
+  function logShow(){ var a=logGet(); if(!a.length) return 0; RESTORING=true; var prevD="", prevT=0;
+    a.forEach(function(x){ var d=new Date(x.t), ds=d.toDateString(), tm=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+      if(ds!==prevD){ ts("<b>"+(ds===new Date().toDateString()?"Today":d.toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"}))+"</b> "+tm); prevD=ds; } else if(x.t-prevT>20*60000) ts(tm);
+      prevT=x.t; bubble(x.s,x.h,{from:x.f}); });
+    clearStatus(); RESTORING=false;
+    try{ var last=a[a.length-1]; if(Date.now()-last.t<6*3600e3) a.slice(-8).forEach(function(x){ var tx=String(x.h).replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim(); if(tx) AIHIST.push({role:x.s==="me"?"user":"assistant",content:tx}); }); }catch(e){}
+    return a[a.length-1].t; }
   var lastFrom="";function bubble(side,html,opts){opts=opts||{};if(side==="them"&&opts.from&&(lastSide!=="them"||opts.from!==lastFrom)){sender(opts.from);lastFrom=opts.from;}if(side!=="them")lastFrom="";
     var b=document.createElement("div");b.className="b "+side+(lastSide===side?" cont":"");b.innerHTML=html;M.appendChild(b);
     if(side==="me"){clearStatus();var s=document.createElement("div");s.className="status";s.textContent="Delivered";M.appendChild(s);}
-    lastSide=side;M.scrollTop=M.scrollHeight;return b;}
+    lastSide=side;M.scrollTop=M.scrollHeight;if(!opts.nolog) logPut(side,html,opts.from);return b;}
   function image(side,kind,cap){var d=document.createElement("div");d.className="img"+(side==="me"?" me":"");d.innerHTML='<div class="pic'+(kind==="photo"?" photo":"")+'"></div><div class="cap"><b>'+cap+'</b><span>'+now()+'</span></div>';M.appendChild(d);lastSide=side;M.scrollTop=M.scrollHeight;}
   function rangeCard(){var d=document.createElement("div");d.className="rc";d.innerHTML='<div class="t"><b>Rain Saturday · 0.57" most likely</b><span>middle half 0.3–0.9"</span></div>'+
     '<div class="bar"><span class="base"></span><span class="iq" style="left:19%;width:37%"></span><span class="md" style="left:36%"></span><span class="th" style="left:62%"></span></div>'+
@@ -704,9 +715,9 @@ var SDR_ENGINE=(function(){
   function quick(){var Q=document.getElementById("quick");Q.innerHTML="";QUICK.forEach(function(q){var b=document.createElement("button");b.textContent=q;b.addEventListener("click",function(){send(q);});Q.appendChild(b);});
     var r=document.createElement("button");r.className="brief";r.textContent="Request a briefing";r.addEventListener("click",function(){send("Can we get a briefing for Saturday's game?");});Q.appendChild(r);}
 
-  function seed(){M.innerHTML="";lastSide="";ts("<b>"+day()+"</b> "+now());
+  function seed(){M.innerHTML="";lastSide="";var lastT=logShow(); if(lastT) SINCE=Math.min(SINCE,lastT); ts("<b>"+(lastT?"Now":day())+"</b> "+now());
     var live=null; try{ if(SDR_ENGINE.ok()) live=SDR_ENGINE.answer("right now"); }catch(e){}
-    bubble("them",live?live:'<span class="st clear">All clear</span>Normal operations today. Nothing on radar within 30 miles.',{from:"SDR Forecast Desk"});}
+    bubble("them",live?live:'<span class="st clear">All clear</span>Normal operations today. Nothing on radar within 30 miles.',{from:"SDR Forecast Desk",nolog:1});}
 
   function send(text){if(!text.trim())return; if(lastMsgAt&&Date.now()-lastMsgAt>20*60000){ GREETED=false; POSTED={}; var B=["Emma","Matthew","Lily","Miller","Anne"].filter(function(n){ return n!==lastMet; }); lastMet=B[Math.floor(Math.random()*B.length)]; try{ SDR_ENGINE.setMet(lastMet); }catch(e){} } lastMsgAt=Date.now(); ts(now());
     bubble("me",text.replace(/</g,"&lt;"));ci.value="";clearTimeout(helloT);clearTimeout(replyT);PLAYGEN++;typing(false);
@@ -756,7 +767,7 @@ var SDR_ENGINE=(function(){
   setInterval(staffPaint,15000); setTimeout(staffPaint,800);
   document.getElementById("d-day").addEventListener("click",function(){mode(false);});
   document.getElementById("d-night").addEventListener("click",function(){mode(true);});
-  document.getElementById("d-reset").addEventListener("click",function(){clearTimeout(helloT);clearTimeout(replyT);PLAYGEN++;typing(false);seed();});
+  document.getElementById("d-reset").addEventListener("click",function(){clearTimeout(helloT);clearTimeout(replyT);PLAYGEN++;typing(false);try{ localStorage.removeItem(LOGK()); }catch(e){} seed();});
   // the banner mirrors the dashboard: RIGHT NOW call + What's Next headline, refreshed every 30 s
   function pinPaint(){ try{ var P=window.parent; if(!P||P===window) return; var c=P.document.getElementById("call"), nh=P.document.getElementById("nx-h"), np=P.document.getElementById("nx-p"), sh=P.document.getElementById("st-h");
       var lvl=c&&c.classList.contains("action")?"action":c&&c.classList.contains("headsup")?"headsup":"clear"; var word=(sh&&sh.textContent.trim())||({clear:"ALL CLEAR",headsup:"HEADS UP",action:"TAKE ACTION"})[lvl];
@@ -772,7 +783,7 @@ var SDR_ENGINE=(function(){
       else pn.hidden=true; }catch(e){} }
   var pinEl=document.getElementById("pin"); if(pinEl) pinEl.addEventListener("click",function(){ if(window.parent&&window.parent!==window) window.parent.postMessage({sdr:"chat-close"},"*"); });
   pinPaint(); [800,2500,6000].forEach(function(t){setTimeout(pinPaint,t);}); setInterval(pinPaint,15000);
-  quick();seed();
+  quick();seed(); /* v442 replies the team sent while the chat was closed show up on open */ setTimeout(function(){ try{ if(logGet().length) pollThread(); }catch(e){} },1500);
   // v125: embedded in the dashboard as the CHAT screen — the back arrow returns to the dashboard; a parent can also ask us to reset
   var back=document.querySelector(".back"); if(back) back.addEventListener("click",function(){ if(window.parent&&window.parent!==window){ window.parent.postMessage({sdr:"chat-close"},"*"); } else { history.back(); } });
   window.addEventListener("message",function(e){ var d=e.data||{}; if(d.sdr==="chat-prefill"&&d.text){ ci.value=d.text; ciFit(); try{ ci.focus(); ci.setSelectionRange(d.text.length,d.text.length); }catch(x){} return; } if(d.sdr==="chat-open"){ pinPaint(); setTimeout(pinPaint,1500); try{ var v=window.parent.DASH&&window.parent.DASH.venue&&window.parent.DASH.venue(); if(v&&v.name){ var w=document.querySelector(".who b"); if(w){ w.innerHTML='<span class="lv" id="lvtag" hidden><i></i>LIVE</span>Our meteorologists<em class="whloc">'+v.name.replace(/[<&]/g,"")+'</em>'; try{ staffPaint(); }catch(x){} } } }catch(x){} } });

@@ -2614,9 +2614,9 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="440";</script>
+<script>window.SDR_VER="441";</script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
-window.SDR_HOBBY=/Chris Justus/i.test(document.title); if(!window.SDR_HOBBY){ const st=document.createElement("style"); st.textContent=".p-hf,.p-ski{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
+window.SDR_HOBBY=/Chris Justus/i.test(document.title); window.SDR_COAST=/\/bay\//.test(location.pathname); if(!window.SDR_HOBBY){ const st=document.createElement("style"); st.textContent=".p-hf,.p-ski"+(window.SDR_COAST?"":",.p-beach")+"{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
 /* SDR_WEEKSTORY: on a quiet day, find what actually matters this week. Ranked: first frost/freeze, a big cooldown or warmup, the 6-10 day outlook, the next rain. */
 window.SDR_FROSTNEWS=function(x){ try{ if(!x||x.lo==null||x.lo>36) return false; const S=window._FRS, m=new Date(x.date||Date.now()).getMonth(), lo=x.lo; if(!S||!S.fresh){ /* v428 no season history: by November the growing season is over; frost is not news, and only a hard freeze early in November still is */ if(m>=6&&m<=9) return true; if(m===10) return lo<=28; if(m===11||m<=1) return false; return true; }
@@ -5947,7 +5947,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
         sub=sub||S[c.cat]||""; if(cat==="UPDATE"||cat==="OUTLOOK") cat=c.cat; H({kind:"alert",a:c.a},c.cat==="TROPICAL"?3.5:1.5); }
       if(c.kind==="blend"&&c.v!=="none"){ const x=c.x, d=x&&x.date?dname(x.date):(c.h&&c.h[0]?dname(c.h[0].t):""), dN=(x&&x.d==="TONIGHT")||(d==="today"&&new Date().getHours()>=17)||(d==="today"&&(c.what==="winter"||c.what==="wind")&&(()=>{ try{ const t0=new Date().toDateString(), gx=x&&x.gust?Math.max(30,x.gust-5):40, W=((STRIPS.hours&&STRIPS.hours())||[]).filter(h=>new Date(h.t).toDateString()===t0&&(c.what==="wind"?(h.gust||0)>=gx:((h.snow||0)>0||(h.pop||0)>=40))); return W.length&&new Date(W[0].t).getHours()>=17; }catch(e){ return false; } })())?"tonight":d;
         if((c.what==="freeze"||c.what==="frost")&&x&&x.date) H({kind:"cold",when:+new Date(x.date),lo:x.lo},1.3);
-        if(c.what==="freeze"){ const yr=new Date().getFullYear()-(new Date().getMonth()<6?1:0), key="sdr-firstfreeze-"+yr; let firstOne=false; try{ firstOne=!localStorage.getItem(key); localStorage.setItem(key,"1"); }catch(e){}
+        if(c.what==="freeze"){ const yr=new Date().getFullYear()-(new Date().getMonth()<6?1:0), key="sdr-firstfreeze-"+yr; /* v441 "first" only when the observed season shows no freeze yet this fall; unknown history says plain "Freeze" */ const firstOne=window._bsFall===false&&!(window._FRS&&window._FRS.freeze>0); try{ localStorage.setItem(key,"1"); }catch(e){}
           L.push(`<b>${firstOne?"First freeze of the season":"Freeze"}:</b> our forecast has ${city0} dropping to ${x.lo}° ${d==="today"?(new Date().getHours()<6?"early this morning":"tonight"):d+" night"}${x.lo<=28?", a hard freeze":""}.`); title=title||`${firstOne?"First freeze of the season":x.lo<=28?"Hard freeze":"Freeze"} ${d==="today"?(new Date().getHours()<6?"early this morning":"tonight"):d+" night"}, low near ${x.lo}°`; sub=sub||`Protect plants, turf, irrigation and exposed pipes ${d==="today"&&new Date().getHours()>=17?"tonight":d==="today"&&new Date().getHours()<6?"now":"before dark "+d}.`; if(cat==="UPDATE") cat="FREEZE"; }
         if(c.what==="frost"){ L.push(`<b>Frost possible:</b> our forecast has ${city0} dropping to ${x.lo}° ${d==="today"?(new Date().getHours()<6?"early this morning":"tonight"):d+" night"}; frost forms on grass and rooftops in colder spots.`); title=title||`Frost possible ${d==="today"?(new Date().getHours()<6?"early this morning":"tonight"):d+" night"}, low near ${x.lo}°`; sub=sub||`Patchy frost in the colder spots. ${d==="today"?(new Date().getHours()<6?"Watch for slick, frosty windshields this morning.":new Date().getHours()>=17?"Cover tender plants now.":"Cover tender plants before sunset."):"Cover tender plants before dark "+d+"."}`; if(cat==="UPDATE") cat="FREEZE"; }
         if(c.what==="heat"){ const pk=Math.max(...c.h.map(h=>h.feel||h.temp)); L.push(`<b>Dangerous heat:</b> our forecast has the heat index reaching ${pk}° ${d}.`); const hh=c.h.filter(h=>(h.feel||h.temp)>=100), ha=hh.length?hm(hh[0].t):null, hb=hh.length?hm(+new Date(hh[hh.length-1].t)+3600e3):null;
@@ -10178,7 +10178,7 @@ html body.desk-live .tabs button[data-pane="live"]::after{display:block!importan
   const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   let wrap=null, map=null, layer=null, mode="", busy=false, lastBox="", CTY=null, ctyBusy=false;
   const WF="https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query";
-  const TITLES={fire:["ACTIVE WILDFIRES","Tap a fire for details"],beach:["BEACH & BOATING","Tap a beach or lake"],ski:["SKI CONDITIONS","Tap a resort"],lsr:["STORM REPORTS","Tap a report for details"],rain:["RAINFALL MAP","Tap anywhere for the amount"],obs:["WHAT HAPPENED","Tap a station for details"]};
+  const TITLES={fire:["ACTIVE WILDFIRES","Tap a fire for details"],beach:["BEACH & BOATING","Tap a beach or lake"],ski:["SKI CONDITIONS","Tap a resort"],lsr:["STORM REPORTS","Tap a report for details"],rain:["RAINFALL MAP","Tap anywhere for the amount"],obs:["OBSERVED MAP","Tap a station for details"]};
   const FIREZ=[["Near me",null],["Southeast",[-84.5,33.5,9]],["West",[-115,40,18]],["U.S.",[-97,38.5,34]]];
   const logo=()=>{ const lg=document.querySelector('img[alt="SDR Weather Intelligence"]'); return {src:lg&&lg.src||"", cj:/Chris Justus/i.test(document.title||"")}; };
   const venue=()=>{ try{ const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; if(isFinite(+v.la)) return {la:+v.la,lo:+v.lo}; }catch(e){} const L=window.__LOC||{}; return isFinite(+L.la)?{la:+L.la,lo:+L.lo}:null; };
@@ -10539,7 +10539,7 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
     {k:"lsr",  sel:".p-lsr",    t:"Hyper-Local Storm Reports", g:"more"},
     {k:"maps", sel:".p-maproom",t:"Map Room", g:"more", sub:"Radar, outlooks and every map we make"},
     {k:"area", sel:".p-area",   t:"Around You", g:"more"},
-    {k:"sched",sel:".p-sched",  t:"Schedule Watch", g:"hero"}].filter(x=>window.SDR_HOBBY||!/^(ski|hunt)$/.test(x.k));   // v440
+    {k:"sched",sel:".p-sched",  t:"Schedule Watch", g:"hero"}].filter(x=>window.SDR_HOBBY||!(/^(ski|hunt)$/.test(x.k)||(x.k==="beach"&&!window.SDR_COAST)));   // v440 v441
   const IC={
     rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-2 4v13a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 20V7z"/><path d="M10 14h4"/></svg>',
     air:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h7"/></svg>',
@@ -12202,7 +12202,7 @@ html.snscene body>*:not(#snscene){display:none!important}
 <script>
 /* v343 Map Room in groups (Storms, Rain, Snow, Outlooks) inside the All-maps sheet; home tiles on/off from Settings */
 (function(){
-  const GR=[["What happened",/^obs/,/(?!)/],["Storms",/^(radar|spc|md|watch|tropics|lsr)/,/radar|severe|storm|tropic|tornado/i],["Rain",/^(ero|qpf|rivers|drought)/,/rain|flood|river|drought/i],["Snow",/^(snow|wpc|ice|winter)/,/snow|ice|winter/i],["Outlooks",/^(cpc|mon|seas)/,/6.10|8.14|outlook|month|season/i]];
+  const GR=[["Observed",/^obs/,/(?!)/],["Storms",/^(radar|spc|md|watch|tropics|lsr)/,/radar|severe|storm|tropic|tornado/i],["Rain",/^(ero|qpf|rivers|drought)/,/rain|flood|river|drought/i],["Snow",/^(snow|wpc|ice|winter)/,/snow|ice|winter/i],["Outlooks",/^(cpc|mon|seas)/,/6.10|8.14|outlook|month|season/i]];
   const kind=c=>{ const id=c.dataset.id||"", t=((c.querySelector(".mlab b")||c.querySelector(".mlab")||{}).textContent||""); for(let i=0;i<GR.length;i++) if(GR[i][1].test(id)) return i; if(/snow|ice/i.test(t)) return 3; for(let i=0;i<GR.length;i++) if(GR[i][2].test(t)) return i; return 4; };
   let busy=false; function group(){ const box=document.getElementById("mrPrev"); if(!box||busy) return; const cards=[...box.querySelectorAll(".mcard")]; if(cards.length<4) return; busy=true;
     try{ box.querySelectorAll(".mrg").forEach(x=>x.remove()); const B=GR.map(()=>[]); cards.forEach(c=>{ c.style.order=c.dataset.i||0; B[kind(c)].push(c); });
@@ -12886,7 +12886,7 @@ window.SDR_EVEWX=function(x,H){ try{ if(!x||x.d==="TONIGHT") return false; const
     let svg=""; try{ svg=window.SDR_BMAP?SDR_BMAP(box,W,H,[],{cities:true,points:pts}):""; }catch(e){}
     const a=L&&L[0], z=L&&L[L.length-1], lg=document.querySelector('img[alt="SDR Weather Intelligence"]'), logo=lg&&lg.src?`<img src="${lg.src}" alt="SDR Weather Intelligence">`:"";
     const line=a?`This morning: coldest ${Math.round(a.min_tmpf)}° ${a.nm}, ${a.st} · mildest ${Math.round(z.min_tmpf)}° ${z.nm}, ${z.st}`:"Highs, lows, peak wind, rain and snow";
-    return `<span class="mimg">${svg}<span class="tvc">${logo}<span style="display:grid;gap:1px;min-width:0"><b>What Happened</b><span>Observed · this morning</span></span></span></span><span class="mlab"><b>WHAT HAPPENED</b><small>Lows · highs · wind · rain · snow</small><em>${line}</em></span>`; }
+    return `<span class="mimg">${svg}<span class="tvc">${logo}<span style="display:grid;gap:1px;min-width:0"><b>Observed Map</b><span>Recent weather · this morning</span></span></span></span><span class="mlab"><b>OBSERVED MAP</b><small>Recent lows · highs · wind · rain · snow</small><em>${line}</em></span>`; }
   let busy=false; async function put(){ if(busy) return; busy=true; try{ const L=await data();
     ["mrPrev","mrFull"].forEach(id=>{ const box=document.getElementById(id); if(!box||!box.querySelector(".mcard:not(.obscard)")) return; let b=box.querySelector(".obscard");
       if(!b){ b=document.createElement("button"); b.type="button"; b.className="mcard obscard"; b.dataset.id="obs"; b.dataset.i="-1"; b.onclick=e=>{ e.stopPropagation(); if(window.SDR_EXPLORE) SDR_EXPLORE.open("obs",[34.4,-80.1],innerWidth<700?5.9:6.6); }; box.insertBefore(b,box.firstChild); }

@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="441";</script>
+<script>window.SDR_VER="442";</script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
 window.SDR_HOBBY=/Chris Justus/i.test(document.title); /* v441 Beach & Boating on SDR only where the site sits within 75 mi of an ocean beach we cover (any page, any signup) */ window.SDR_COAST=function(){ try{ const h=window.SDR_HOME&&SDR_HOME(), L=window.SDR_BEACHES&&SDR_BEACHES.list(); if(!h||!L||h.la==null) return false; const c=L.some(b=>b[4]&&Math.hypot((b[2]-h.la)*69,(b[3]-h.lo)*69*Math.cos(h.la*Math.PI/180))<=75); const s=document.getElementById("sdr-nobeach"); if(s) s.media=c?"not all":"all"; return c; }catch(e){ return false; } }; if(!window.SDR_HOBBY){ const sb=document.createElement("style"); sb.id="sdr-nobeach"; sb.textContent=".p-beach{display:none!important}"; (document.head||document.documentElement).appendChild(sb); const st=document.createElement("style"); st.textContent=".p-hf,.p-ski{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
@@ -4577,7 +4577,7 @@ window.STRIPS = (function(){
         ${x.dayTxt&&x.nightTxt?`<p class="dx-n"><b>${(x.long||x.d||"").replace(/^Tonight$/i,"Tonight")} night.</b> ${x.nightTxt}</p>`:""}
         <div class="dx-grid">
           <section><h4>CONDITIONS</h4>
-            <div class="sts">${(()=>{ const m=window.SDR_MLO?SDR_MLO(i):x.lo; return x.hi!=null&&x.d!=="TONIGHT"?`<div class="st wide" data-chart="temp"><small>TEMPERATURE</small><b>${m!=null?m+"° → ":""}${x.hi}°</b></div>`:""; })()}${x.d==="TONIGHT"?stat("LOW", x.lo!=null?x.lo+"°":null):""}${(()=>{ if(x.d!=="TONIGHT") return ""; try{ const a=Math.max(Date.now()-3600e3,+new Date(x.date)), e=new Date(a); if(e.getHours()>=5) e.setDate(e.getDate()+1); e.setHours(8,0,0,0); const H=((window.STRIPS&&STRIPS.hours())||[]).filter(h=>{ const t=+new Date(h.t); return t>=a&&t<+e&&h.feel!=null&&h.temp!=null; }); if(!H.length) return ""; const m=H.reduce((p,h)=>h.feel<p.feel?h:p,H[0]), tmin=Math.min(...H.map(h=>h.temp)); if(m.feel>=tmin-2&&m.feel<80) return ""; const cold=m.feel<m.temp; return stat(cold?"WIND CHILL":"FEELS LIKE", m.feel+"°", "", cold?(m.feel<=0?"bad":m.feel<=15?"warn":""):(m.feel>=90?"warn":"")).replace('class="st','data-wc="1" class="st'); }catch(e){ return ""; } })()}${(()=>{ const fl=feelOf(x); return fl!=null&&x.hi!=null&&Math.abs(fl-x.hi)>=3?stat("FEELS LIKE", fl+"°", "", fl>=100?"bad":fl>=90?"warn":""):""; })()}${(()=>{ const sk=skyOf(x); if(sk==null) return ""; const ic=sk.pct<=30?"sun":"pc"; return `<div class="st skyi" data-chart="sky" title="${sk.lab}"><small>CLOUD COVER</small><b><span class="ski">${svg(ic)}</span>${sk.pct}%<em>${sk.lab.toLowerCase()}</em></b></div>`; })()}
+            <div class="sts">${(()=>{ const m=window.SDR_MLO?SDR_MLO(i):x.lo; return x.hi!=null&&x.d!=="TONIGHT"?`<div class="st wide" data-chart="temp"><small>TEMPERATURE</small><b>${m!=null?m+"° → ":""}${x.hi}°</b></div>`:""; })()}${x.d==="TONIGHT"?stat("LOW", x.lo!=null?x.lo+"°":null):""}${(()=>{ if(x.d!=="TONIGHT") return ""; try{ const a=Math.max(Date.now()-3600e3,+new Date(x.date)), e=new Date(a); if(e.getHours()>=5) e.setDate(e.getDate()+1); e.setHours(8,0,0,0); const H=((window.STRIPS&&STRIPS.hours())||[]).filter(h=>{ const t=+new Date(h.t); return t>=a&&t<+e&&h.feel!=null&&h.temp!=null; }); if(!H.length) return ""; const m=H.reduce((p,h)=>h.feel<p.feel?h:p,H[0]), tmin=Math.min(...H.map(h=>h.temp)); if(m.feel>=tmin-2&&m.feel<80) return ""; const cold=m.feel<m.temp; return stat(cold?"WIND CHILL":"FEELS LIKE", m.feel+"°", "", cold?(m.feel<=0?"bad":m.feel<=15?"warn":""):(m.feel>=90?"warn":"")).replace('class="st','data-wc="1" class="st'); }catch(e){ return ""; } })()}${(()=>{ /* v442 feels like = the daytime range (8 AM-8 PM), shown only when the wind or humidity really changes it; no longer the coldest hour vs the high */ const H=hoursOf(x).filter(h=>{ const k=new Date(h.t).getHours(); return k>=8&&k<=20&&h.feel!=null&&h.temp!=null; }); if(H.length<3||!H.some(h=>Math.abs(h.feel-h.temp)>=3)) return ""; const a=Math.round(Math.min(...H.map(h=>h.feel))), b=Math.round(Math.max(...H.map(h=>h.feel))); return stat("FEELS LIKE", a===b?a+"°":a+"–"+b+"°", "", b>=100?"bad":b>=90?"warn":""); })()}${(()=>{ const sk=skyOf(x); if(sk==null) return ""; const ic=sk.pct<=30?"sun":"pc"; return `<div class="st skyi" data-chart="sky" title="${sk.lab}"><small>CLOUD COVER</small><b><span class="ski">${svg(ic)}</span>${sk.pct}%<em>${sk.lab.toLowerCase()}</em></b></div>`; })()}
             ${stat("WIND", wfmt(x.wind)||null, "mph")}${stat("GUSTS", x.gust!=null?g5(x.gust):null, "mph", x.gust>=35?"bad":x.gust>=25?"warn":"")}${stat("DEW POINT", x.dew!=null?x.dew+"°":null)}${(()=>{ try{ const V=_H.filter(h=>h.vis!=null&&h.vis<=3); if(V.length<2) return ""; const lo=Math.min(...V.map(h=>h.vis)), w=V.reduce((a,h)=>h.vis<a.vis?h:a,V[0]), hr=new Date(w.t).getHours(), when=hr<6||hr>=21?"overnight":hr<11?"morning":hr<17?"afternoon":"evening";
         const txt=lo<=0.25?"¼":lo<=0.5?"½":lo<1?"¾":String(Math.round(lo)); return stat("VISIBILITY", (lo<=0.25?"&lt;":"")+txt, "mi · "+when, lo<=0.25?"bad":lo<=1?"warn":""); }catch(e){ return ""; } })()}${x.wbgt?stat("WBGT", x.wbgt+"°","est",x.wbgt>=87?"bad":x.wbgt>=82?"warn":""):""}${x.uv!=null?stat("UV", Math.round(x.uv), uvLab(x.uv), uvCls(x.uv)):""}</div>
           </section>
@@ -7376,7 +7376,7 @@ window.SDR_GL=(function(){
 
 <script>
 // v125: client chat layer
-(function(){ let wrap=null, fr=null; const CHATV="1796599430";
+(function(){ let wrap=null, fr=null; const CHATV="1796600430";
   function open(){ if(!wrap){ wrap=document.createElement("div"); wrap.id="chatwrap"; wrap.innerHTML='<iframe id="chatfr" title="Message the team" allow="camera"></iframe>'; document.body.appendChild(wrap); fr=wrap.querySelector("iframe"); fr.src="./chat.html?v="+CHATV; fr.addEventListener("load",()=>{ try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }); }
     wrap.hidden=false; document.body.classList.add("chat-on"); if(!(history.state&&history.state.chat)) history.pushState({chat:1},""); try{ fr.contentWindow.postMessage({sdr:"chat-open"},"*"); }catch(e){} }
   function close(){ if(wrap){ wrap.hidden=true; } document.body.classList.remove("chat-on"); }
@@ -13665,7 +13665,7 @@ html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-sha
 /* v418: day view. The temperature tile was folded away in v402, so a wet day had no way to the temperature chart. FEELS LIKE now opens it;
    tonight's WIND CHILL tile opens the wind chill chart. */
 (function(){ const fix=()=>{ document.querySelectorAll(".dexp:not([data-v418])").forEach(d=>{ d.setAttribute("data-v418","1");
-    const f=d.querySelector('.sts[data-dxm] .st[data-chart="feel"]'); if(f&&d.querySelector('.dchart[data-k="temp"]')){ f.dataset.chart="temp"; f.setAttribute("data-v418t","1"); f.title="Temperature hour by hour"; }
+    const f=d.querySelector('.sts[data-dxm] .st[data-chart="feel"]'); if(f&&!d.querySelector('.dchart[data-k="feel"]')&&d.querySelector('.dchart[data-k="temp"]')){ f.dataset.chart="temp"; f.setAttribute("data-v418t","1"); f.title="Temperature hour by hour"; }
     const wc=d.querySelector(".sts .st[data-wc]"); if(wc&&!wc.dataset.chart&&d.querySelector('.dchart[data-k="feel"]')) wc.dataset.chart="feel"; }); };
   const go=()=>{ const ds=document.getElementById("days")||document.body; new MutationObserver(fix).observe(ds,{childList:true,subtree:true}); fix(); };
   if(document.readyState==="loading") addEventListener("DOMContentLoaded",go); else go(); })();
@@ -13674,6 +13674,9 @@ html body #nowx .nxc{font-weight:600!important;font-size:24px!important;text-sha
 html body .dexp .sts[data-dxm] .st[data-chart]::after{display:block!important;top:auto!important;bottom:7px!important;right:8px!important;width:13px!important;height:13px!important;opacity:.9}
 html body .dexp .sts[data-dxm] .st.dxm::after{display:none!important}
 html body .dexp .sts .st[data-v418t]{display:grid!important}
+/* v442 the temperature tile is back, with its own hour-by-hour chart */
+html body .dexp .sts .st.wide[data-chart="temp"]{display:grid!important}
+html body .dexp .sts[data-dxm] .st.wide[data-chart="temp"]{grid-column:1/-1!important}
 </style>
 <script>
 /* v419: the severe outlook level (1-5) over the client for day 1, 2 and 3, kept fresh for the daily briefing */

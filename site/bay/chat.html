@@ -778,4 +778,7 @@ var SDR_ENGINE=(function(){
   window.addEventListener("message",function(e){ var d=e.data||{}; if(d.sdr==="chat-prefill"&&d.text){ ci.value=d.text; ciFit(); try{ ci.focus(); ci.setSelectionRange(d.text.length,d.text.length); }catch(x){} return; } if(d.sdr==="chat-open"){ pinPaint(); setTimeout(pinPaint,1500); try{ var v=window.parent.DASH&&window.parent.DASH.venue&&window.parent.DASH.venue(); if(v&&v.name){ var w=document.querySelector(".who b"); if(w){ w.innerHTML='<span class="lv" id="lvtag" hidden><i></i>LIVE</span>Our meteorologists<em class="whloc">'+v.name.replace(/[<&]/g,"")+'</em>'; try{ staffPaint(); }catch(x){} } } }catch(x){} } });
 })();
 </script><script>/* v399b: keyboard up/down: keep the newest message in view */window.addEventListener("resize",function(){ var m=document.getElementById("msgs"); if(m) setTimeout(function(){ m.scrollTop=m.scrollHeight; },60); });</script>
-
+<script>/* v442 iPhone: when the keyboard opens, iOS scrolls this frame up, hiding the header and leaving a gap over the keyboard. Keep it pinned. */
+(function(){ var z=function(){ var d=document.documentElement, b=document.body; if(window.scrollY||d.scrollTop||(b&&b.scrollTop)){ window.scrollTo(0,0); d.scrollTop=0; if(b) b.scrollTop=0; } };
+  addEventListener("scroll",z,{passive:true}); addEventListener("resize",z); document.addEventListener("focusin",function(){ [0,60,180,350,700].forEach(function(t){ setTimeout(z,t); }); }); })();
+</script>

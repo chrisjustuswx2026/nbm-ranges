@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="442";</script>
+<script>window.SDR_VER="443";</script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
 window.SDR_HOBBY=/Chris Justus/i.test(document.title); /* v441 Beach & Boating on SDR only where the site sits within 75 mi of an ocean beach we cover (any page, any signup) */ window.SDR_COAST=function(){ try{ const h=window.SDR_HOME&&SDR_HOME(), L=window.SDR_BEACHES&&SDR_BEACHES.list(); if(!h||!L||h.la==null) return false; const c=L.some(b=>b[4]&&Math.hypot((b[2]-h.la)*69,(b[3]-h.lo)*69*Math.cos(h.la*Math.PI/180))<=75); const s=document.getElementById("sdr-nobeach"); if(s) s.media=c?"not all":"all"; return c; }catch(e){ return false; } }; if(!window.SDR_HOBBY){ const sb=document.createElement("style"); sb.id="sdr-nobeach"; sb.textContent=".p-beach{display:none!important}"; (document.head||document.documentElement).appendChild(sb); const st=document.createElement("style"); st.textContent=".p-hf,.p-ski{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
@@ -10804,12 +10804,32 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
 
   // ---------- weather for a place, every hour for 16 days (one fetch per place per 30 min) ----------
   const WX={};
+  // v443: US places use the same National Weather Service forecast as the dashboard's day view and hour by hour (hourly + forecast grid);
+  // Open-Meteo only fills the hours past the weather service's 7 days and places outside the US. Before this, Schedule Watch said 10% while the day view said 80%.
+  async function nwsHours(la,lo){ try{
+    const k="sdr-nwspt-"+la.toFixed(3)+","+lo.toFixed(3); let P=null; try{ P=JSON.parse(localStorage.getItem(k)||"null"); }catch(e){}
+    if(!P){ const r=await fetch(`https://api.weather.gov/points/${la.toFixed(4)},${lo.toFixed(4)}`); if(!r.ok) return null; const j=await r.json(); if(!j.properties||!j.properties.forecastHourly) return null; P={h:j.properties.forecastHourly,g:j.properties.forecastGridData}; try{ localStorage.setItem(k,JSON.stringify(P)); }catch(e){} }
+    const [hj,gj]=await Promise.all([fetch(P.h).then(r=>r.ok?r.json():null).catch(()=>null),fetch(P.g).then(r=>r.ok?r.json():null).catch(()=>null)]);
+    const per=hj&&hj.properties&&hj.properties.periods; if(!per||!per.length) return null; const G=(gj&&gj.properties)||{};
+    const gv=(name,ms,ph)=>{ const v=G[name]&&G[name].values; if(!v) return null; for(const x of v){ const [st,dur]=x.validTime.split("/"); const t0=+new Date(st); const m=dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/); const h=(m?((+m[1]||0)*24+(+m[2]||0)):1)||1; if(ms>=t0&&ms<t0+h*3600e3) return x.value==null?null:(ph?x.value/h:x.value); } return null; };
+    const cF=c=>c==null?null:Math.round(c*9/5+32), DIR={N:0,NNE:22,NE:45,ENE:67,E:90,ESE:112,SE:135,SSE:157,S:180,SSW:202,SW:225,WSW:247,W:270,WNW:292,NW:315,NNW:337};
+    const code=(s,pop)=>{ s=String(s||"").toLowerCase(); if(/thunder|t-storm/.test(s)) return 95; if(/freezing|sleet|ice pellets/.test(s)) return 67; if(/snow|flurr/.test(s)) return /shower/.test(s)?85:73; if(/drizzle/.test(s)) return 51; if(/rain|shower/.test(s)) return pop<30?3:/shower/.test(s)?80:/heavy/.test(s)?65:61; if(/fog/.test(s)) return 45; if(/partly/.test(s)) return 2; if(/mostly sunny|mostly clear/.test(s)) return 1; if(/sunny|clear/.test(s)) return 0; return 3; };
+    return per.map(p=>{ const ms=+new Date(p.startTime), pop=(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0, sp=+((String(p.windSpeed||"").match(/\d+/g)||["0"]).pop()), ap=gv("apparentTemperature",ms), gu=gv("windGust",ms), q=gv("quantitativePrecipitation",ms,1), rh=p.relativeHumidity&&p.relativeHumidity.value;
+      return {t:ms,temp:p.temperature,feel:ap!=null?cF(ap):p.temperature,pop,qpf:q!=null?q/25.4:0,code:code(p.shortForecast,pop),gust:gu!=null?Math.max(sp,Math.round(gu*0.621371)):sp,wind:sp,wdir:DIR[p.windDirection]!=null?DIR[p.windDirection]:null,rh:rh!=null?rh:gv("relativeHumidity",ms),sky:gv("skyCover",ms),short:p.shortForecast}; });
+  }catch(e){ return null; } }
   async function wx(la,lo){ const k=la.toFixed(2)+","+lo.toFixed(2); const c=WX[k]; if(c&&Date.now()-c.t<30*60e3) return c.p;
-    const p=fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m,relative_humidity_2m,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code,sunrise,sunset&forecast_days=16&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime`).then(r=>r.json()).then(j=>{ const H=j.hourly||{}, D=j.daily||{};
+    const p=Promise.all([omx(la,lo),nwsHours(la,lo)]).then(([O,N])=>{
+      if(!N||!N.length){ if(O) O.src="om"; return O; }
+      if(!O){ N.days=[]; N.src="nws"; return N; }
+      const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src="nws";
+      M.days=(O.days||[]).map(d=>{ const hh=N.filter(h=>h.t>=d.t&&h.t<d.t+864e5); if(hh.length<20) return d; return Object.assign({},d,{hi:Math.round(Math.max(...hh.map(h=>h.temp))),lo:Math.round(Math.min(...hh.map(h=>h.temp))),pop:Math.max(...hh.map(h=>h.pop)),qpf:hh.reduce((s,h)=>s+(h.qpf||0),0)}); });
+      return M; });
+    WX[k]={t:Date.now(),p}; return p; }
+  function omx(la,lo){
+    return fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m,relative_humidity_2m,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,weather_code,sunrise,sunset&forecast_days=16&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime`).then(r=>r.json()).then(j=>{ const H=j.hourly||{}, D=j.daily||{};
       const hours=(H.time||[]).map((t,i)=>({t:t*1000,temp:H.temperature_2m[i],feel:(H.apparent_temperature||[])[i],pop:H.precipitation_probability[i]||0,qpf:(H.precipitation||[])[i]||0,code:H.weather_code[i],gust:H.wind_gusts_10m[i]||0,wind:(H.wind_speed_10m||[])[i],wdir:(H.wind_direction_10m||[])[i],rh:(H.relative_humidity_2m||[])[i],sky:(H.cloud_cover||[])[i]}));
       hours.days=(D.time||[]).map((t,i)=>({t:t*1000,hi:D.temperature_2m_max[i],lo:D.temperature_2m_min[i],pop:(D.precipitation_probability_max||[])[i]||0,qpf:(D.precipitation_sum||[])[i]||0,code:(D.weather_code||[])[i],rise:((D.sunrise||[])[i]||0)*1000,set:((D.sunset||[])[i]||0)*1000}));
-      return hours; }).catch(()=>null);
-    WX[k]={t:Date.now(),p}; return p; }
+      return hours; }).catch(()=>null); }
   window.SDR_SWWX=wx;
 
   // ---------- rate an event ----------
@@ -10826,10 +10846,11 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     if(gust>=40){ lv=2; why.push(`Gusts to ${gust} mph`); } else if(gust>=25){ lv=Math.max(lv,1); why.push(`Breezy, gusts to ${gust}`); }
     if(hi>=100){ lv=2; why.push(`Dangerous heat, ${hi}°`); } else if(hi>=92){ lv=Math.max(lv,1); why.push(`Hot, ${hi}°`); }
     if(lo<=32){ lv=Math.max(lv,1); why.push(`Cold, ${lo}°`); }
+    /* v443 an outdoor event isn't all clear when rain is likely in the hours just before or after it */ const N2=H.filter(h=>h.t>=s-2*3600e3&&h.t<en+2*3600e3), np=N2.length?Math.max(...N2.map(h=>h.pop)):0; if(np>=40&&np>pop&&!(th&&pop>=50)){ lv=Math.max(lv,1); why.push(`Rain chances up to ${r10(np)}% in the hours around it`); }
     if(far&&lv>1) lv=1;
-    const good=pop<20?"dry":pop<40?"mostly dry":"";
+    const good=pop<20&&np<30?"dry":pop<40&&np<40?"mostly dry":"";
     const reason=lv?`${why.slice(0,2).join(" · ")}${win&&pop>=40?` · ${win}`:""}`:`Looks good · ${hi===lo?hi:`${lo}–${hi}`}°${good?`, ${good}`:""}`;
-    return {lv,pop:r10(pop),th,gust,hi,lo,reason:(far?"Early look · ":"")+reason,far}; }
+    return {lv,pop:r10(pop),th,gust,hi,lo,reason:(far?"Early look · ":"")+reason,far,src:H.src||"om"}; }
 
   // ---------- pushes ----------
   const ICON=["✅","⚠️","⛔"], WORD=["looking good","heads up","take action"];
@@ -10844,9 +10865,10 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     const say=R.long?R.reason.replace(/^Long range · /,"The long-range outlook ").replace(/\.?$/,".").replace("The long-range outlook first look","First long-range look"):R.lv?`${R.lv===2?"Take action":"Heads up"}: ${R.reason}.`:`Looking good: ${R.reason.replace(/^(Early look · )?Looks good · /,"")}.`;
     // what we last TOLD them is the yardstick, not the last forecast we saw. Small wiggles (40% to 30%) never alert;
     // they add up quietly until they matter.
-    const told=()=>({pop:R.pop,lv:R.lv,hi:R.hi,lo:R.lo,th:!!R.th,gust:R.gust,lean:R.lean||null});
+    const told=()=>({pop:R.pop,lv:R.lv,hi:R.hi,lo:R.lo,th:!!R.th,gust:R.gust,lean:R.lean||null,src:R.src||"om",at:R.at||null});
     if(n.pop===undefined){ Object.assign(n,told(),{ms:{}}); if(R.long){ n.pop=null; n.lv=null; }
       ALLST.forEach(d=>{ if(dl<=d) n.ms[d]=1; }); return; }
+    /* v443 a change of forecast source is not a change in the weather: take the new numbers quietly, no "looking drier" alert */ if(!R.long&&((n.src||"om")!==(R.src||"om")||(n.at&&R.at&&n.at!==R.at)||(!n.at&&R.at))){ Object.assign(n,told()); return; }
     n.ms=n.ms||{};
     const sent=(t,bd)=>{ push(t,bd.slice(0,180),"sw-"+e.id); Object.assign(n,told()); if(R.long){ n.pop=null; n.lv=null; } };
     // 1) real changes, in every mode
@@ -10948,7 +10970,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
         const L=await longAt(ll,s); const lean=L?`${L.T?L.T.c:"near"}/${L.P?L.P.c:"near"}`:null;
         e.r={long:true,lv:0,pop:null,lean,reason:L?`Long range · ${leanTxt(L)}`:"Long range · first look 14 days out"}; watch(e,e.r); changed=true; continue; }
       let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll&&e.place){ e.r={lv:null,pop:null,nf:1,reason:"Can't find this place on the map"}; changed=true; continue; } if(!ll) ll=[v.la,v.lo];
-      const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
+      const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ R.at=(+ll[0]).toFixed(2)+","+(+ll[1]).toFixed(2); e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
     if(changed) save(EV); render(); busy=false; }
   function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); render(); check(); return n; }
   window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch};

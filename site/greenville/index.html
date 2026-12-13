@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="451";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="452";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -10841,7 +10841,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     const sk="sdr-wx-"+k; try{ const S=JSON.parse(localStorage.getItem(sk)||"null"); if(S&&Date.now()-S.t<30*60e3&&S.h&&S.h.length){ const H=S.h; H.days=S.days||[]; H.src=S.src; const p0=Promise.resolve(H); WX[k]={t:S.t,p:p0}; return p0; } }catch(e){}
     const near=(()=>{ try{ const v=venue(); return Math.hypot((la-v.la)*69,(lo-v.lo)*69*Math.cos(la*Math.PI/180))<=25; }catch(e){ return false; } })();
     const dashWait=async()=>{ for(let i=0;i<24;i++){ const d=dashHours(la,lo); if(d) return d; await new Promise(r=>setTimeout(r,500)); } return null; };
-    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):Promise.race([nwsTry(la,lo),new Promise(r=>setTimeout(()=>r("slow"),8000))]))]).then(([O,N])=>{ const slow=N==="slow"; if(slow) N=null;
+    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):nwsTry(la,lo) /* v452 wait for the Weather Service: accuracy over speed */)]).then(([O,N])=>{ const slow=N==="slow"; if(slow) N=null;
       if(!N||!N.length){ if(O){ O.src="om"; if(slow) O._slow=1; } return O; }
       if(!O){ N.days=[]; N.src=N._dash?"dash":"nws"; return N; }
       const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src=N._dash?"dash":"nws";

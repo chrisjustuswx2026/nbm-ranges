@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="448";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="449";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -10969,7 +10969,9 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     window.SDR_SCHED_UP=R.length?1:0;
     if(R.length){ box.innerHTML=R.map(e=>{ const s=new Date(e.start), r=e.r, lv=r?r.lv:null;
       return `<div class="ev ${lv==null||(r&&r.long)?"hold":CLS[lv]}" data-id="${e.id}"><div class="tm">${s.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${s.toLocaleDateString("en-US",{month:"short",day:"numeric"})}${e.allday?"":`<br>${tfmt(s)}`}</small></div><div class="nm">${esc(e.name)}<span>${r?esc(r.reason):s-Date.now()>16*864e5?"We'll start the long-range look about 2 weeks out":"Checking the forecast…"}${e.place?` · ${esc(e.place)}`:""}</span></div><span class="chip ${lv==null||(r&&r.long)?"hold":CLS[lv]}">${r&&r.long?"LONG RANGE":lv==null?"WATCHING":WORDS[lv]}</span><button type="button" class="swx" aria-label="Remove ${esc(e.name)}">✕</button></div>`; }).join("");
-      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.closest(".ev").dataset.id; EV=EV.filter(x=>x.id!==id); save(EV); render(); }); }
+      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.closest(".ev").dataset.id; EV=EV.filter(x=>x.id!==id); save(EV); render(); });
+    /* v449 the whole row opens the event; iPhone Safari skips taps on plain rows that only a page-wide listener watches */
+    box.querySelectorAll(".ev[data-id]").forEach(r=>{ r.style.cursor="pointer"; r.style.touchAction="manipulation"; r.onclick=ev=>{ if(ev.target.closest(".swx")) return; ev.stopPropagation(); if(window.SDR_SWBRIEF) SDR_SWBRIEF.open(r.dataset.id); }; }); }
     else if(window.SDR_SCHED_PROMO&&!SDR_SCHED_PROMO()){ box.innerHTML=""; }
     const k=document.getElementById("sched-k"); if(k) k.textContent="YOUR SCHEDULE";
     p.classList.toggle("swhas",!!R.length); window.dispatchEvent(new Event("sdr-sched")); }
@@ -13901,11 +13903,14 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
   function keep(label,la,lo){ try{ const M=JSON.parse(localStorage.getItem("sdr-geopick")||"{}"); M[label.trim().toLowerCase()]=[+la,+lo]; const k=Object.keys(M); if(k.length>200) delete M[k[0]]; localStorage.setItem("sdr-geopick",JSON.stringify(M)); }catch(e){} }
   window.SDR_PLACEPICK=function(inp){ if(!inp||inp._pk) return; inp._pk=1; inp.setAttribute("autocomplete","off"); const host=inp.parentElement; host.style.position="relative"; const L=document.createElement("div"); L.className="swpl"; L.hidden=true; host.appendChild(L); let t=0, seq=0;
     const shut=()=>{ L.hidden=true; L.innerHTML=""; };
-    inp.addEventListener("input",()=>{ clearTimeout(t); const v=inp.value.trim(); if(v.length<2) return shut(); t=setTimeout(async()=>{ const my=++seq; try{ const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v.split(",")[0])}&count=10&language=en&format=json`); const j=await r.json(); if(my!==seq) return; const R=(j.results||[]).slice(0,8);
+    inp.addEventListener("input",()=>{ clearTimeout(t); const v=inp.value.trim(); if(v.length<2) return shut(); t=setTimeout(async()=>{ const my=++seq; try{ const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v.split(",")[0])}&count=10&language=en&format=json`); const j=await r.json(); if(my!==seq) return; let R=(j.results||[]).slice(0,10);
       if(!R.length){ L.innerHTML=`<p>No match yet. Try the nearest town or city.</p>`; L.hidden=false; return; }
+      { const seen=new Set(); R=R.filter(x=>{ if(!x.country) return false; const k=[x.name,x.admin1,x.country].join("|"); if(seen.has(k)) return false; seen.add(k); return true; }); } if(!R.length){ L.innerHTML=`<p>No match yet. Try the nearest town or city.</p>`; L.hidden=false; return; }
       L.innerHTML=R.map((x,i)=>`<button type="button" data-i="${i}"><b>${E(x.name)}</b><span>${E([x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", "))}</span></button>`).join(""); L.hidden=false;
-      L.querySelectorAll("button").forEach(b=>b.onpointerdown=b.onclick=ev=>{ ev.preventDefault(); const x=R[+b.dataset.i], lab=[x.name,x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", "); inp.value=lab; keep(lab,x.latitude,x.longitude); shut(); inp.dispatchEvent(new Event("change")); }); }catch(e){} },280); });
-    inp.addEventListener("blur",()=>setTimeout(shut,250)); };
+      L.querySelectorAll("button").forEach(b=>b.onclick=ev=>{ ev.preventDefault(); L._hold=false; const x=R[+b.dataset.i], lab=[x.name,x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", "); inp.value=lab; keep(lab,x.latitude,x.longitude); shut(); inp.dispatchEvent(new Event("change")); }); }catch(e){} },280); });
+    L.addEventListener("pointerdown",()=>{ L._hold=true; }); L.addEventListener("touchstart",()=>{ L._hold=true; },{passive:true});
+    inp.addEventListener("blur",()=>setTimeout(()=>{ if(!L._hold) shut(); },300));
+    document.addEventListener("pointerdown",e=>{ if(!L.hidden&&!L.contains(e.target)&&e.target!==inp){ L._hold=false; shut(); } }); };
   const go=()=>{ const p=document.getElementById("sw-p"); if(p) SDR_PLACEPICK(p); else setTimeout(go,1500); }; go();
   /* bottom bar: an EVENTS button that opens Schedule Watch */
   const tab=()=>{ const nav=document.querySelector("nav.tabs"); if(!nav||document.getElementById("tab-sw")) return; const b=document.createElement("button"); b.type="button"; b.id="tab-sw"; b.setAttribute("aria-label","Schedule Watch"); b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="sw2">SCHEDULE<br>WATCH</span><i hidden></i>`;

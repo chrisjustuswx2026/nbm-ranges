@@ -10834,10 +10834,12 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       return {t:ms,temp:p.temperature,feel:ap!=null?cF(ap):p.temperature,pop,qpf:q!=null?q/25.4:0,code:code(p.shortForecast,pop),gust:gu!=null?Math.max(sp,Math.round(gu*0.621371)):sp,wind:sp,wdir:DIR[p.windDirection]!=null?DIR[p.windDirection]:null,rh:rh!=null?rh:gv("relativeHumidity",ms),sky:gv("skyCover",ms),short:p.shortForecast}; });
   }catch(e){ return null; } }
   async function wx(la,lo){ const k=la.toFixed(2)+","+lo.toFixed(2); const c=WX[k]; if(c&&Date.now()-c.t<30*60e3) return c.p;
-    const p=Promise.all([omx(la,lo),dashHours(la,lo)||nwsTry(la,lo)]).then(([O,N])=>{
+    const near=(()=>{ try{ const v=venue(); return Math.hypot((la-v.la)*69,(lo-v.lo)*69*Math.cos(la*Math.PI/180))<=25; }catch(e){ return false; } })();
+    const dashWait=async()=>{ for(let i=0;i<24;i++){ const d=dashHours(la,lo); if(d) return d; await new Promise(r=>setTimeout(r,500)); } return null; };
+    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):nwsTry(la,lo))]).then(([O,N])=>{
       if(!N||!N.length){ if(O) O.src="om"; return O; }
-      if(!O){ N.days=[]; N.src="nws"; return N; }
-      const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src="nws";
+      if(!O){ N.days=[]; N.src=N._dash?"dash":"nws"; return N; }
+      const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src=N._dash?"dash":"nws";
       M.days=(O.days||[]).map(d=>{ const hh=N.filter(h=>h.t>=d.t&&h.t<d.t+864e5); if(hh.length<20) return d; return Object.assign({},d,{hi:Math.round(Math.max(...hh.map(h=>h.temp))),lo:Math.round(Math.min(...hh.map(h=>h.temp))),pop:Math.max(...hh.map(h=>h.pop)),qpf:hh.reduce((s,h)=>s+(h.qpf||0),0)}); });
       return M; });
     WX[k]={t:Date.now(),p}; return p; }
@@ -10898,6 +10900,9 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       if(Math.abs(dh)>=8) C.push({w:3,t:`${dh<0?"🥶":"🥵"} ${e.name}: looking ${dh<0?"colder":"warmer"}`,b:`${cap(when)}: high now ${R.hi}° (was ${n.hi}°)${R.lo<=36&&dh<0?`, down to ${R.lo}° during your event`:""}. ${dh<0?"Bring layers.":R.hi>=90?"Plan water and shade.":""}`.trim()});
       if((R.gust>=40&&n.gust<40)||(Math.abs(dg)>=15&&Math.max(R.gust,n.gust)>=30)) C.push({w:2,t:`💨 ${e.name}: ${dg>0?"windier":"less windy"}`,b:`${cap(when)}: gusts ${dg>0?"up":"down"} to ${R.gust} mph (was ${n.gust}).${R.gust>=30?" Secure tents and canopies.":""}`});
       if(!C.length&&R.lv===2&&n.lv<2) C.push({w:4,t:`⛔ ${e.name}: take action`,b:`${cap(when)}: ${R.reason}.`});
+      /* v444 no flip-flop alerts: a change has to hold on a check at least 40 minutes later before anyone is buzzed. Storms turning likely, or TAKE ACTION within 6 hours of the event, still go right away. */
+      if(!C.length) delete n.pend; else { const urgent=(R.th&&R.pop>=50&&!n.th)||(R.lv===2&&n.lv<2&&s-now<6*3600e3);
+        if(!urgent){ if(!n.pend||Math.abs(n.pend.pop-R.pop)>=20||n.pend.lv!==R.lv){ n.pend={pop:R.pop,lv:R.lv,t:now}; return; } if(now-n.pend.t<40*60e3) return; } delete n.pend; }
       if(C.length){ C.sort((x,y)=>y.w-x.w); const top=C[0]; const more=C.slice(1).map(c=>c.t.replace(/^\S+ [^:]+: /,"")).join(", "); sent(top.t,top.b+(more?` Also ${more}.`:"")); ALLST.forEach(d=>{ if(dl<=d) n.ms[d]=1; }); return; } }
     // 2) "only changes": the day before, only if it isn't all clear
     // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off)

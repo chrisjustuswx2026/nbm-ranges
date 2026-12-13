@@ -2614,7 +2614,14 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="443";</script>
+<script>window.SDR_VER="446";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+(function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
+  fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
+    const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
+    try{ if(sessionStorage.getItem("sdr-reloaded-to")===String(j.v)) return; sessionStorage.setItem("sdr-reloaded-to",String(j.v)); }catch(e){}
+    location.reload(); }).catch(()=>{}); };
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") chk(); }); addEventListener("pageshow",chk); setInterval(chk,30*60e3); setTimeout(chk,60e3); })();
+</script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
 window.SDR_HOBBY=/Chris Justus/i.test(document.title); /* v441 Beach & Boating on SDR only where the site sits within 75 mi of an ocean beach we cover (any page, any signup) */ window.SDR_COAST=function(){ try{ const h=window.SDR_HOME&&SDR_HOME(), L=window.SDR_BEACHES&&SDR_BEACHES.list(); if(!h||!L||h.la==null) return false; const c=L.some(b=>b[4]&&Math.hypot((b[2]-h.la)*69,(b[3]-h.lo)*69*Math.cos(h.la*Math.PI/180))<=75); const s=document.getElementById("sdr-nobeach"); if(s) s.media=c?"not all":"all"; return c; }catch(e){ return false; } }; if(!window.SDR_HOBBY){ const sb=document.createElement("style"); sb.id="sdr-nobeach"; sb.textContent=".p-beach{display:none!important}"; (document.head||document.documentElement).appendChild(sb); const st=document.createElement("style"); st.textContent=".p-hf,.p-ski{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
@@ -10806,22 +10813,33 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   const WX={};
   // v443: US places use the same National Weather Service forecast as the dashboard's day view and hour by hour (hourly + forecast grid);
   // Open-Meteo only fills the hours past the weather service's 7 days and places outside the US. Before this, Schedule Watch said 10% while the day view said 80%.
+  // v444: an event within 25 miles of the dashboard's place uses the dashboard's own hourly forecast (the exact numbers on Hour by hour and the day view),
+  // so the two can never disagree. Farther US places ask the weather service (one retry); Open-Meteo only past its 7 days or outside the US.
+  const swCode=(s,pop)=>{ s=String(s||"").toLowerCase(); if(/thunder|t-storm/.test(s)) return 95; if(/freezing|sleet|ice pellets/.test(s)) return 67; if(/snow|flurr/.test(s)) return /shower/.test(s)?85:73; if(/drizzle/.test(s)) return 51; if(/rain|shower/.test(s)) return pop<30?3:/shower/.test(s)?80:/heavy/.test(s)?65:61; if(/fog/.test(s)) return 45; if(/partly/.test(s)) return 2; if(/mostly sunny|mostly clear/.test(s)) return 1; if(/sunny|clear/.test(s)) return 0; return 3; };
+  const DIRS={N:0,NNE:22,NE:45,ENE:67,E:90,ESE:112,SE:135,SSE:157,S:180,SSW:202,SW:225,WSW:247,W:270,WNW:292,NW:315,NNW:337};
+  function dashHours(la,lo){ try{ const v=venue(); const dy=(la-v.la)*69, dx=(lo-v.lo)*69*Math.cos(la*Math.PI/180); if(Math.hypot(dx,dy)>25) return null;
+    const A=(window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[]; if(A.length<24) return null;
+    return A.map(h=>{ const w=String(h.wind||""), d=(w.match(/^[A-Z]{1,3}/)||[""])[0], sp=+((w.match(/\d+/g)||["0"]).pop()), pop=h.pop||0;
+      return {t:+new Date(h.t),temp:h.temp,feel:h.feel!=null?h.feel:h.temp,pop,qpf:h.qpf||0,code:(h.thunder>=30&&pop>=30)?95:swCode(h.short,pop),gust:h.gust!=null?Math.max(sp,h.gust):sp,wind:sp,wdir:DIRS[d]!=null?DIRS[d]:null,rh:h.rh,sky:h.sky,short:h.short}; });
+  }catch(e){ return null; } }
+  async function nwsTry(la,lo){ const a=await nwsHours(la,lo); if(a&&a.length) return a; await new Promise(r=>setTimeout(r,1500)); return nwsHours(la,lo); }
   async function nwsHours(la,lo){ try{
     const k="sdr-nwspt-"+la.toFixed(3)+","+lo.toFixed(3); let P=null; try{ P=JSON.parse(localStorage.getItem(k)||"null"); }catch(e){}
     if(!P){ const r=await fetch(`https://api.weather.gov/points/${la.toFixed(4)},${lo.toFixed(4)}`); if(!r.ok) return null; const j=await r.json(); if(!j.properties||!j.properties.forecastHourly) return null; P={h:j.properties.forecastHourly,g:j.properties.forecastGridData}; try{ localStorage.setItem(k,JSON.stringify(P)); }catch(e){} }
     const [hj,gj]=await Promise.all([fetch(P.h).then(r=>r.ok?r.json():null).catch(()=>null),fetch(P.g).then(r=>r.ok?r.json():null).catch(()=>null)]);
     const per=hj&&hj.properties&&hj.properties.periods; if(!per||!per.length) return null; const G=(gj&&gj.properties)||{};
     const gv=(name,ms,ph)=>{ const v=G[name]&&G[name].values; if(!v) return null; for(const x of v){ const [st,dur]=x.validTime.split("/"); const t0=+new Date(st); const m=dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/); const h=(m?((+m[1]||0)*24+(+m[2]||0)):1)||1; if(ms>=t0&&ms<t0+h*3600e3) return x.value==null?null:(ph?x.value/h:x.value); } return null; };
-    const cF=c=>c==null?null:Math.round(c*9/5+32), DIR={N:0,NNE:22,NE:45,ENE:67,E:90,ESE:112,SE:135,SSE:157,S:180,SSW:202,SW:225,WSW:247,W:270,WNW:292,NW:315,NNW:337};
-    const code=(s,pop)=>{ s=String(s||"").toLowerCase(); if(/thunder|t-storm/.test(s)) return 95; if(/freezing|sleet|ice pellets/.test(s)) return 67; if(/snow|flurr/.test(s)) return /shower/.test(s)?85:73; if(/drizzle/.test(s)) return 51; if(/rain|shower/.test(s)) return pop<30?3:/shower/.test(s)?80:/heavy/.test(s)?65:61; if(/fog/.test(s)) return 45; if(/partly/.test(s)) return 2; if(/mostly sunny|mostly clear/.test(s)) return 1; if(/sunny|clear/.test(s)) return 0; return 3; };
+    const cF=c=>c==null?null:Math.round(c*9/5+32), DIR=DIRS, code=swCode;
     return per.map(p=>{ const ms=+new Date(p.startTime), pop=(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0, sp=+((String(p.windSpeed||"").match(/\d+/g)||["0"]).pop()), ap=gv("apparentTemperature",ms), gu=gv("windGust",ms), q=gv("quantitativePrecipitation",ms,1), rh=p.relativeHumidity&&p.relativeHumidity.value;
       return {t:ms,temp:p.temperature,feel:ap!=null?cF(ap):p.temperature,pop,qpf:q!=null?q/25.4:0,code:code(p.shortForecast,pop),gust:gu!=null?Math.max(sp,Math.round(gu*0.621371)):sp,wind:sp,wdir:DIR[p.windDirection]!=null?DIR[p.windDirection]:null,rh:rh!=null?rh:gv("relativeHumidity",ms),sky:gv("skyCover",ms),short:p.shortForecast}; });
   }catch(e){ return null; } }
   async function wx(la,lo){ const k=la.toFixed(2)+","+lo.toFixed(2); const c=WX[k]; if(c&&Date.now()-c.t<30*60e3) return c.p;
-    const p=Promise.all([omx(la,lo),nwsHours(la,lo)]).then(([O,N])=>{
+    const near=(()=>{ try{ const v=venue(); return Math.hypot((la-v.la)*69,(lo-v.lo)*69*Math.cos(la*Math.PI/180))<=25; }catch(e){ return false; } })();
+    const dashWait=async()=>{ for(let i=0;i<24;i++){ const d=dashHours(la,lo); if(d) return d; await new Promise(r=>setTimeout(r,500)); } return null; };
+    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):nwsTry(la,lo))]).then(([O,N])=>{
       if(!N||!N.length){ if(O) O.src="om"; return O; }
-      if(!O){ N.days=[]; N.src="nws"; return N; }
-      const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src="nws";
+      if(!O){ N.days=[]; N.src=N._dash?"dash":"nws"; return N; }
+      const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src=N._dash?"dash":"nws";
       M.days=(O.days||[]).map(d=>{ const hh=N.filter(h=>h.t>=d.t&&h.t<d.t+864e5); if(hh.length<20) return d; return Object.assign({},d,{hi:Math.round(Math.max(...hh.map(h=>h.temp))),lo:Math.round(Math.min(...hh.map(h=>h.temp))),pop:Math.max(...hh.map(h=>h.pop)),qpf:hh.reduce((s,h)=>s+(h.qpf||0),0)}); });
       return M; });
     WX[k]={t:Date.now(),p}; return p; }
@@ -10882,6 +10900,9 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       if(Math.abs(dh)>=8) C.push({w:3,t:`${dh<0?"🥶":"🥵"} ${e.name}: looking ${dh<0?"colder":"warmer"}`,b:`${cap(when)}: high now ${R.hi}° (was ${n.hi}°)${R.lo<=36&&dh<0?`, down to ${R.lo}° during your event`:""}. ${dh<0?"Bring layers.":R.hi>=90?"Plan water and shade.":""}`.trim()});
       if((R.gust>=40&&n.gust<40)||(Math.abs(dg)>=15&&Math.max(R.gust,n.gust)>=30)) C.push({w:2,t:`💨 ${e.name}: ${dg>0?"windier":"less windy"}`,b:`${cap(when)}: gusts ${dg>0?"up":"down"} to ${R.gust} mph (was ${n.gust}).${R.gust>=30?" Secure tents and canopies.":""}`});
       if(!C.length&&R.lv===2&&n.lv<2) C.push({w:4,t:`⛔ ${e.name}: take action`,b:`${cap(when)}: ${R.reason}.`});
+      /* v444 no flip-flop alerts: a change has to hold on a check at least 40 minutes later before anyone is buzzed. Storms turning likely, or TAKE ACTION within 6 hours of the event, still go right away. */
+      if(!C.length) delete n.pend; else { const urgent=(R.th&&R.pop>=50&&!n.th)||(R.lv===2&&n.lv<2&&s-now<6*3600e3);
+        if(!urgent){ if(!n.pend||Math.abs(n.pend.pop-R.pop)>=20||n.pend.lv!==R.lv){ n.pend={pop:R.pop,lv:R.lv,t:now}; return; } if(now-n.pend.t<40*60e3) return; } delete n.pend; }
       if(C.length){ C.sort((x,y)=>y.w-x.w); const top=C[0]; const more=C.slice(1).map(c=>c.t.replace(/^\S+ [^:]+: /,"")).join(", "); sent(top.t,top.b+(more?` Also ${more}.`:"")); ALLST.forEach(d=>{ if(dl<=d) n.ms[d]=1; }); return; } }
     // 2) "only changes": the day before, only if it isn't all clear
     // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off)
@@ -10973,7 +10994,11 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ R.at=(+ll[0]).toFixed(2)+","+(+ll[1]).toFixed(2); e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
     if(changed) save(EV); render(); busy=false; }
   function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); render(); check(); return n; }
-  window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch};
+  window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch,
+    update:(id,p)=>{ const e=EV.find(x=>x.id===id); if(!e||!p) return false; const pl=String(p.place==null?(e.place||""):p.place).trim(), moved=pl!==(e.place||""), timed=p.start!==e.start||(p.end||null)!==(e.end||null)||!!p.allday!==!!e.allday;
+      if(p.name&&String(p.name).trim()) e.name=String(p.name).trim(); e.start=p.start; e.end=p.end||null; e.allday=!!p.allday;
+      if(moved){ e.place=pl; delete e.ll; delete e.pn; if(!pl){ const hv=home(); e.ll=[hv.la,hv.lo]; e.pn=hv.name; } }
+      if(moved||timed){ delete e.r; e.n={}; e.h=[]; } save(EV); render(); return true; }};
 
   // ---------- v313 tell us your schedule any way you like: type it, say it, paste it, or upload a photo, screenshot, PDF, spreadsheet, Word doc or calendar file ----------
   const MODES={changes:["On","Check-ins as each event gets closer (16, 10, 7, 4 days out and the day before; choose which on each event), plus any change that matters."],off:["Off","No alerts. Everything still shows here."]};
@@ -11387,14 +11412,27 @@ ${o.body}
 
   // ---------- show it ----------
   let ov=null;
-  async function open(id,opt){ opt=opt||{}; if(!ov){ ov=document.createElement("div"); ov.id="swb"; ov.innerHTML=`<div class="swbt"><button type="button" class="swbx">‹ Back</button><label class="swbm"><span>UPDATES</span><select><option value="changes">Alerts on</option><option value="off">Alerts off</option></select></label><button type="button" class="swbp">PRINT / SAVE PDF</button></div><div class="swbst"></div><div class="swbok" hidden></div><iframe title="Event forecast"></iframe>`; document.body.appendChild(ov);
+  async function open(id,opt){ opt=opt||{}; if(!ov){ ov=document.createElement("div"); ov.id="swb"; ov.innerHTML=`<div class="swbt"><button type="button" class="swbx">‹ Back</button><button type="button" class="swbe">Edit</button><label class="swbm"><span>UPDATES</span><select><option value="changes">Alerts on</option><option value="off">Alerts off</option></select></label><button type="button" class="swbp">PRINT / SAVE PDF</button></div><div class="swbst"></div><div class="swbok" hidden></div><iframe title="Event forecast"></iframe><form class="swbed" hidden autocomplete="off"><div class="swbeh"><button type="button" class="swbec">Cancel</button><b>EDIT EVENT</b><button type="submit" class="swbes">Save</button></div><div class="swbef"><label>Event name<input name="nm" maxlength="80"></label><label>Date<input name="d" type="date"></label><label class="swbea"><input name="ad" type="checkbox"> All day</label><div class="swbtm"><label>Starts<input name="s" type="time"></label><label>Ends<input name="e" type="time"></label></div><label>Place<input name="pl" placeholder="Town, state or country · blank = your site"></label><p class="swber" hidden></p></div></form>`; document.body.appendChild(ov);
+      const ed=ov.querySelector(".swbed"), q=k=>ed.querySelector(`[name=${k}]`), p2=n=>String(n).padStart(2,"0"), dS=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`, tS=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`, adSync=()=>{ ed.querySelector(".swbtm").hidden=q("ad").checked; };
+      q("ad").onchange=adSync; ov.querySelector(".swbec").onclick=()=>{ ed.hidden=true; };
+      ov.querySelector(".swbe").onclick=()=>{ const e=SDR_SW.list().find(x=>x.id===ov.dataset.id); if(!e) return; const s=new Date(e.start), en=e.end?new Date(e.end):null;
+        q("nm").value=e.name||""; q("d").value=dS(s); q("ad").checked=!!e.allday; q("s").value=e.allday?"":tS(s); q("e").value=(en&&!e.allday)?tS(en):""; q("pl").value=e.place||""; ed.querySelector(".swber").hidden=true; adSync(); ed.hidden=false; };
+      ed.onsubmit=async ev=>{ ev.preventDefault(); const id=ov.dataset.id, err=ed.querySelector(".swber"), bad=t=>{ err.textContent=t; err.hidden=false; };
+        const d=q("d").value, ad=q("ad").checked; if(!q("nm").value.trim()) return bad("Give the event a name."); if(!d) return bad("Pick a date.");
+        const [Y,M,D]=d.split("-").map(Number), mk=t=>{ const [h,m]=String(t).split(":").map(Number); return new Date(Y,M-1,D,h||0,m||0); };
+        if(!ad&&!q("s").value) return bad("Add a start time, or tick All day.");
+        const st=ad?mk("09:00"):mk(q("s").value); let en=ad?mk("21:00"):(q("e").value?mk(q("e").value):null); if(en&&en<=st) en=new Date(+en+864e5);
+        if(+(en||st)<Date.now()) return bad("That time has already passed.");
+        SDR_SW.update(id,{name:q("nm").value,start:st.toISOString(),end:en?en.toISOString():null,allday:ad,place:q("pl").value}); ed.hidden=true;
+        const f=ov.querySelector("iframe"); f.srcdoc=`<p style="font:15px -apple-system,Arial;color:#5A6B80;padding:24px">Updating the forecast for your event…</p>`;
+        try{ await SDR_SW.check(); }catch(x){} if(ov._stPaint) ov._stPaint(); const r=await build(id); f.srcdoc=r?r.html:`<p style="font:15px -apple-system,Arial;color:#5A6B80;padding:24px">Saved. Couldn't reach the forecast right now. Try again in a minute.</p>`; };
       ov.querySelector(".swbx").onclick=()=>{ ov.hidden=true; document.body.style.overflow=""; };
       ov.querySelector(".swbp").onclick=()=>{ const f=ov.querySelector("iframe"); try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(x){ const w=window.open("","_blank"); if(w){ w.document.write(f.srcdoc); w.document.close(); setTimeout(()=>w.print(),400); } } }; }
-    ov.hidden=false; document.body.style.overflow="hidden"; const f=ov.querySelector("iframe");
+    ov.hidden=false; ov.dataset.id=id; ov.querySelector(".swbed").hidden=true; document.body.style.overflow="hidden"; const f=ov.querySelector("iframe");
     const ok=ov.querySelector(".swbok"); ok.hidden=true; if(opt.saved) done(id,opt);
     // which check-ins this event gets (16, 10, 7, 4, 1 days out); tap to switch one off
     const stB=ov.querySelector(".swbst"), stPaint=()=>{ const S=window.SDR_SW, on=S.stepsOf(id), ev=S.list().find(x=>x.id===id), dl=ev?(+new Date(ev.start)-Date.now())/864e5:0, left=S.allSteps.filter(d=>d<=Math.ceil(dl)); stB.hidden=!left.length||S.modeOf(id)==="off";
-      stB.innerHTML=`<b>CHECK-INS</b>`+left.map(d=>`<button type="button" data-d="${d}" aria-pressed="${on.includes(d)}">${d===1?"Day before":d+" days"}</button>`).join(""); stB.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const d=+b.dataset.d, cur=S.stepsOf(id); S.setSteps(id,cur.includes(d)?cur.filter(x=>x!==d):cur.concat(d)); stPaint(); }); }; stPaint();
+      stB.innerHTML=`<b>CHECK-INS</b>`+left.map(d=>`<button type="button" data-d="${d}" aria-pressed="${on.includes(d)}">${d===1?"Day before":d+" days"}</button>`).join(""); stB.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const d=+b.dataset.d, cur=S.stepsOf(id); S.setSteps(id,cur.includes(d)?cur.filter(x=>x!==d):cur.concat(d)); stPaint(); }); }; stPaint(); ov._stPaint=stPaint;
     const sel=ov.querySelector(".swbm select"); sel.value=(window.SDR_SW&&SDR_SW.modeOf(id)==="off")?"off":"changes"; sel.onchange=async()=>{ SDR_SW.setMode(id,sel.value); stPaint(); const r=await build(id); if(r) f.srcdoc=r.html; }; f.srcdoc=`<p style="font:15px -apple-system,Arial;color:#5A6B80;padding:24px">Building the forecast for your event…</p>`;
     const r=await build(id); f.srcdoc=r?r.html:`<p style="font:15px -apple-system,Arial;color:#5A6B80;padding:24px">Couldn't reach the forecast right now. Try again in a minute.</p>`; }
   // "Got it!" — what happens now, right after they save
@@ -11430,6 +11468,12 @@ ${o.body}
 #swb .swbm select{background:#0A1428;color:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font:inherit;font-size:13px;min-width:0}
 #swb .swbt button{border:1px solid var(--line);background:none;color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 #swb .swbt .swbp{background:#2F7CF6;border-color:#2F7CF6}
+#swb{position:fixed}#swb .swbed{position:absolute;left:0;right:0;top:0;z-index:5;background:#0B1730;border-bottom:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.55);max-height:100%;overflow:auto;color:#F4F7FB}#swb .swbed[hidden]{display:none}
+#swb .swbeh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--line)}#swb .swbeh b{font:800 12px/1 var(--display);letter-spacing:.12em;color:var(--muted)}
+#swb .swbeh button{border:1px solid var(--line);background:none;color:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}#swb .swbeh .swbes{background:#2F7CF6;border-color:#2F7CF6}body.cjb #swb .swbeh .swbes{background:#F5B800;border-color:#F5B800;color:#0B1730}
+#swb .swbef{display:grid;gap:12px;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto}#swb .swbef label{display:grid;gap:5px;font-size:12.5px;font-weight:700;color:#C9D6E8}
+#swb .swbef input:not([type=checkbox]){width:100%;box-sizing:border-box;background:#0A1428;color:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;min-height:44px;color-scheme:dark}
+#swb .swbef .swbea{display:flex;align-items:center;gap:8px;font-size:14px}#swb .swbea input{width:20px;height:20px}#swb .swbtm{display:grid;grid-template-columns:1fr 1fr;gap:10px}#swb .swbtm[hidden]{display:none}#swb .swber{margin:0;color:#FFB4A8;font-size:13.5px}
 @media(max-width:440px){#swb .swbm span{display:none}#swb .swbt{gap:6px;padding-left:8px;padding-right:8px}#swb .swbt button{padding:7px 10px;font-size:12.5px}#swb .swbm select{font-size:12.5px;padding:6px 8px}}
 #swb{grid-template-rows:auto auto 1fr}#swb .swbok{display:flex;gap:10px;align-items:center;padding:10px 14px;background:rgba(35,165,127,.16);border-bottom:1px solid rgba(74,222,159,.35);color:#E6FFF4;font-size:14px;line-height:1.35}#swb .swbok[hidden]{display:none}#swb .swbok i{flex:none;width:24px;height:24px;border-radius:50%;background:#23A57F;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px}#swb .swbok b{font-weight:700}
 #swb{grid-template-rows:auto auto auto 1fr!important}#swb .swbt{grid-row:1}#swb .swbst{grid-row:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#0B1730;border-bottom:1px solid var(--line);font-size:12.5px;color:#C9D6E8}#swb .swbst b{font:800 11px/1 var(--display);letter-spacing:.12em;color:var(--muted);margin-right:2px}#swb .swbst button{border:1px solid var(--line);background:none;color:#C9D6E8;border-radius:999px;padding:6px 10px;font:600 12.5px/1 var(--body,system-ui);cursor:pointer}#swb .swbst button[aria-pressed="true"]{background:#2F7CF6;border-color:#2F7CF6;color:#fff}#swb .swbst[hidden]{display:none}#swb .swbok{grid-row:3}#swb iframe{grid-row:4;width:100%;height:100%;min-height:0;border:0;background:#EEF2F7}
@@ -12287,7 +12331,17 @@ body.no-outdoors #gl-o{display:none!important}
       if(!P.length) return [];
       const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${P.map(x=>x.la.toFixed(2)).join(",")}&longitude=${P.map(x=>x.lo.toFixed(2)).join(",")}&hourly=snowfall,temperature_2m&temperature_unit=fahrenheit&forecast_days=6&precipitation_unit=inch&timeformat=unixtime&timezone=auto`); if(!r.ok) return [];
       let j=await r.json(); if(!Array.isArray(j)) j=[j]; const a=+ev.t0/1000-6*3600, b=+ev.t1/1000+6*3600;
-      return P.map((x,i)=>{ const H=(j[i]||{}).hourly; if(!H||!H.time) return null; let s=0; H.time.forEach((t,k)=>{ if(t>=a&&t<=b&&(!H.temperature_2m||H.temperature_2m[k]==null||Math.round(H.temperature_2m[k])<=34)) s+=(H.snowfall[k]||0); }); return {lo:x.lo,la:x.la,label:`${x.n} ${s>=0.05?Q(s):"0"}`}; }).filter(Boolean); }catch(e){ return []; } }
+      return P.map((x,i)=>{ const H=(j[i]||{}).hourly; if(!H||!H.time) return null; let s=0; H.time.forEach((t,k)=>{ if(t>=a&&t<=b&&(!H.temperature_2m||H.temperature_2m[k]==null||Math.round(H.temperature_2m[k])<=34)) s+=(H.snowfall[k]||0); }); return {lo:x.lo,la:x.la,s,label:`${x.n} ${s>=0.05?Q(s):"0"}`}; }).filter(Boolean); }catch(e){ return []; } }
+  // v446 hourly snow and temperature, drawn when the town map has nothing to show
+  function hourSvg(H,ev,rng){ try{ const a=+ev.t0-3*3600e3, b=+ev.t1+3*3600e3; let W=H.filter(h=>+h.t>=a&&+h.t<=b).slice(0,48); if(W.length<3) return "";
+    const X0=56,X1=700,Y0=96,Y1=330, n=W.length, bw=(X1-X0)/n, mx=Math.max(0.1,...W.map(h=>+h.snow||0)), T=W.map(h=>Math.round(+h.temp)).filter(isFinite), tlo=Math.min(...T)-4, thi=Math.max(...T)+4, ty=t=>Y1-(t-tlo)/(thi-tlo||1)*(Y1-Y0), hl=d=>{ const x=new Date(d).getHours(); return x===0?"12a":x===12?"12p":x<12?x+"a":(x-12)+"p"; };
+    let s=`<svg viewBox="0 0 720 410" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;background:#F4F7FB;font-family:-apple-system,Segoe UI,Arial,sans-serif"><rect x="14" y="14" width="300" height="52" rx="8" fill="#0B1730"/><text x="30" y="38" fill="#fff" font-size="17" font-weight="800" letter-spacing="1">SNOW BY THE HOUR</text><text x="30" y="57" fill="#9FB3CC" font-size="12" font-weight="700" letter-spacing="1">${esc(rng)}</text>`;
+    if(tlo<32&&thi>32) s+=`<line x1="${X0}" x2="${X1}" y1="${ty(32)}" y2="${ty(32)}" stroke="#7FA7D9" stroke-dasharray="5 5"/><text x="${X1}" y="${ty(32)-6}" text-anchor="end" fill="#5A7FAE" font-size="12" font-weight="700">32° freezing</text>`;
+    W.forEach((h,i)=>{ const v=+h.snow||0, x=X0+i*bw, bh=v/mx*(Y1-Y0)*0.8; if(v>=0.01){ s+=`<rect x="${(x+bw*.12).toFixed(1)}" y="${(Y1-bh).toFixed(1)}" width="${(bw*.76).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#3B82F6"/>`; if(v>=0.05&&bw>=16) s+=`<text x="${(x+bw/2).toFixed(1)}" y="${(Y1-bh-6).toFixed(1)}" text-anchor="middle" fill="#1E3A6B" font-size="12" font-weight="800">${(Math.round(v*10)/10).toFixed(1)}"</text>`; }
+      const hr=new Date(h.t).getHours(); if(hr%3===0){ s+=`<text x="${(x+bw/2).toFixed(1)}" y="${Y1+22}" text-anchor="middle" fill="#3A4A60" font-size="13" font-weight="700">${hl(h.t)}</text>`; if(hr===0||i===0) s+=`<text x="${(x+bw/2).toFixed(1)}" y="${Y1+42}" text-anchor="middle" fill="#0B1730" font-size="13" font-weight="800">${esc(new Date(h.t).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase())}</text>`; } });
+    s+=`<polyline fill="none" stroke="#E8742A" stroke-width="3" stroke-linejoin="round" points="${W.map((h,i)=>`${(X0+i*bw+bw/2).toFixed(1)},${ty(Math.round(+h.temp)).toFixed(1)}`).join(" ")}"/>`;
+    W.forEach((h,i)=>{ if(new Date(h.t).getHours()%3===0) s+=`<text x="${(X0+i*bw+bw/2).toFixed(1)}" y="${(ty(Math.round(+h.temp))-9).toFixed(1)}" text-anchor="middle" fill="#B4531A" font-size="12" font-weight="800">${Math.round(+h.temp)}°</text>`; });
+    s+=`<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#B8C4D4"/></svg>`; return s; }catch(e){ return ""; } }
   async function fix(sheet){ sheet.dataset.wx="1"; const v=A().venue&&A().venue(); if(!v||!A().blend) return; const H0=await A().blend(v); if(!H0||!sheet.isConnected) return;
     // v378 the same handoff as the rest of the app: the official hourly snow for the next 36 hours, the blend after that
     const OH=(window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[], OM=new Map(OH.map(h=>[Math.round(+new Date(h.t)/3600e3),h]));
@@ -12318,8 +12372,10 @@ body.no-outdoors #gl-o{display:none!important}
     rule.insertAdjacentHTML("afterend",body); keep.forEach(k=>bl.parentElement.insertBefore(k,bl)); const bp=bl.querySelector("p"); if(bp) bp.textContent=bottom+(sdr?" SDR stands ready to serve.":"");
     // the map: amounts at the towns around you
     const box=sheet.querySelector(".wxmap"), draw=T=>{ try{ const s=window.SDR_MAPAROUND?SDR_MAPAROUND(v,42,[],"SNOW FORECAST",rng,720,410,{noRing:true,towns:T,max:14,gap:30}):""; if(s) box.innerHTML=s+`<div class="bslg"><span>Forecast snow at each town, ${esc(cap(dayName(ev.t0)))}${ymd(ev.t0)!==ymd(ev.t1)?" through "+esc(dayName(ev.t1)):""} · model blend</span></div>`; else box.remove(); }catch(e){ try{ box.remove(); }catch(_){} } };
-    draw([]); towns(v,ev).then(T=>{ if(T.length&&sheet.isConnected) draw(T); });
-    if(A().models) A().models(v,ev.t0,ev.t1).then(t=>{ const m=sheet.querySelector(".wxmod"); if(t&&m) m.textContent=t.replace(/^Model agreement on snow here: /,"Models: ").replace(/ across \d+ models/,""); });
+    // v446 only draw the town map when the towns show snow; otherwise show the hour-by-hour snow and temperature here
+    const hourly=()=>{ const s=hourSvg(H,ev,rng); if(s) box.innerHTML=s+`<div class="bslg"><span>Snow each hour (bars) and temperature (line) · model blend</span></div>`; else box.remove(); };
+    towns(v,ev).then(T=>{ if(!sheet.isConnected) return; if(T.filter(x=>x.s>=0.05).length>=2) draw(T); else hourly(); });
+    if(A().models) A().models(v,ev.t0,ev.t1).then(t=>{ const m=sheet.querySelector(".wxmod"); if(t&&/little or no snow/.test(t)) t="Some models show no snow here, so this may end up as just flurries."; if(t&&m) m.textContent=t.replace(/^Model agreement on snow here: /,"Models: ").replace(/ across \d+ models/,""); });
   }
   setInterval(()=>{ try{ document.querySelectorAll(".bsheet:not([data-wx])").forEach(s=>{ const k=s.querySelector(".bsht small"); if(k&&/^\s*WINTER/i.test(k.textContent)) fix(s); else if(k) s.dataset.wx="0"; }); }catch(e){} },120);
   window.SDR_WINTER={event,headline};

@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="445";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="446";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -12412,7 +12412,17 @@ body.no-outdoors #gl-o{display:none!important}
       if(!P.length) return [];
       const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${P.map(x=>x.la.toFixed(2)).join(",")}&longitude=${P.map(x=>x.lo.toFixed(2)).join(",")}&hourly=snowfall,temperature_2m&temperature_unit=fahrenheit&forecast_days=6&precipitation_unit=inch&timeformat=unixtime&timezone=auto`); if(!r.ok) return [];
       let j=await r.json(); if(!Array.isArray(j)) j=[j]; const a=+ev.t0/1000-6*3600, b=+ev.t1/1000+6*3600;
-      return P.map((x,i)=>{ const H=(j[i]||{}).hourly; if(!H||!H.time) return null; let s=0; H.time.forEach((t,k)=>{ if(t>=a&&t<=b&&(!H.temperature_2m||H.temperature_2m[k]==null||Math.round(H.temperature_2m[k])<=34)) s+=(H.snowfall[k]||0); }); return {lo:x.lo,la:x.la,label:`${x.n} ${s>=0.05?Q(s):"0"}`}; }).filter(Boolean); }catch(e){ return []; } }
+      return P.map((x,i)=>{ const H=(j[i]||{}).hourly; if(!H||!H.time) return null; let s=0; H.time.forEach((t,k)=>{ if(t>=a&&t<=b&&(!H.temperature_2m||H.temperature_2m[k]==null||Math.round(H.temperature_2m[k])<=34)) s+=(H.snowfall[k]||0); }); return {lo:x.lo,la:x.la,s,label:`${x.n} ${s>=0.05?Q(s):"0"}`}; }).filter(Boolean); }catch(e){ return []; } }
+  // v446 hourly snow and temperature, drawn when the town map has nothing to show
+  function hourSvg(H,ev,rng){ try{ const a=+ev.t0-3*3600e3, b=+ev.t1+3*3600e3; let W=H.filter(h=>+h.t>=a&&+h.t<=b).slice(0,48); if(W.length<3) return "";
+    const X0=56,X1=700,Y0=96,Y1=330, n=W.length, bw=(X1-X0)/n, mx=Math.max(0.1,...W.map(h=>+h.snow||0)), T=W.map(h=>Math.round(+h.temp)).filter(isFinite), tlo=Math.min(...T)-4, thi=Math.max(...T)+4, ty=t=>Y1-(t-tlo)/(thi-tlo||1)*(Y1-Y0), hl=d=>{ const x=new Date(d).getHours(); return x===0?"12a":x===12?"12p":x<12?x+"a":(x-12)+"p"; };
+    let s=`<svg viewBox="0 0 720 410" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;background:#F4F7FB;font-family:-apple-system,Segoe UI,Arial,sans-serif"><rect x="14" y="14" width="300" height="52" rx="8" fill="#0B1730"/><text x="30" y="38" fill="#fff" font-size="17" font-weight="800" letter-spacing="1">SNOW BY THE HOUR</text><text x="30" y="57" fill="#9FB3CC" font-size="12" font-weight="700" letter-spacing="1">${esc(rng)}</text>`;
+    if(tlo<32&&thi>32) s+=`<line x1="${X0}" x2="${X1}" y1="${ty(32)}" y2="${ty(32)}" stroke="#7FA7D9" stroke-dasharray="5 5"/><text x="${X1}" y="${ty(32)-6}" text-anchor="end" fill="#5A7FAE" font-size="12" font-weight="700">32° freezing</text>`;
+    W.forEach((h,i)=>{ const v=+h.snow||0, x=X0+i*bw, bh=v/mx*(Y1-Y0)*0.8; if(v>=0.01){ s+=`<rect x="${(x+bw*.12).toFixed(1)}" y="${(Y1-bh).toFixed(1)}" width="${(bw*.76).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#3B82F6"/>`; if(v>=0.05&&bw>=16) s+=`<text x="${(x+bw/2).toFixed(1)}" y="${(Y1-bh-6).toFixed(1)}" text-anchor="middle" fill="#1E3A6B" font-size="12" font-weight="800">${(Math.round(v*10)/10).toFixed(1)}"</text>`; }
+      const hr=new Date(h.t).getHours(); if(hr%3===0){ s+=`<text x="${(x+bw/2).toFixed(1)}" y="${Y1+22}" text-anchor="middle" fill="#3A4A60" font-size="13" font-weight="700">${hl(h.t)}</text>`; if(hr===0||i===0) s+=`<text x="${(x+bw/2).toFixed(1)}" y="${Y1+42}" text-anchor="middle" fill="#0B1730" font-size="13" font-weight="800">${esc(new Date(h.t).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase())}</text>`; } });
+    s+=`<polyline fill="none" stroke="#E8742A" stroke-width="3" stroke-linejoin="round" points="${W.map((h,i)=>`${(X0+i*bw+bw/2).toFixed(1)},${ty(Math.round(+h.temp)).toFixed(1)}`).join(" ")}"/>`;
+    W.forEach((h,i)=>{ if(new Date(h.t).getHours()%3===0) s+=`<text x="${(X0+i*bw+bw/2).toFixed(1)}" y="${(ty(Math.round(+h.temp))-9).toFixed(1)}" text-anchor="middle" fill="#B4531A" font-size="12" font-weight="800">${Math.round(+h.temp)}°</text>`; });
+    s+=`<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#B8C4D4"/></svg>`; return s; }catch(e){ return ""; } }
   async function fix(sheet){ sheet.dataset.wx="1"; const v=A().venue&&A().venue(); if(!v||!A().blend) return; const H0=await A().blend(v); if(!H0||!sheet.isConnected) return;
     // v378 the same handoff as the rest of the app: the official hourly snow for the next 36 hours, the blend after that
     const OH=(window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[], OM=new Map(OH.map(h=>[Math.round(+new Date(h.t)/3600e3),h]));
@@ -12443,8 +12453,10 @@ body.no-outdoors #gl-o{display:none!important}
     rule.insertAdjacentHTML("afterend",body); keep.forEach(k=>bl.parentElement.insertBefore(k,bl)); const bp=bl.querySelector("p"); if(bp) bp.textContent=bottom+(sdr?" SDR stands ready to serve.":"");
     // the map: amounts at the towns around you
     const box=sheet.querySelector(".wxmap"), draw=T=>{ try{ const s=window.SDR_MAPAROUND?SDR_MAPAROUND(v,42,[],"SNOW FORECAST",rng,720,410,{noRing:true,towns:T,max:14,gap:30}):""; if(s) box.innerHTML=s+`<div class="bslg"><span>Forecast snow at each town, ${esc(cap(dayName(ev.t0)))}${ymd(ev.t0)!==ymd(ev.t1)?" through "+esc(dayName(ev.t1)):""} · model blend</span></div>`; else box.remove(); }catch(e){ try{ box.remove(); }catch(_){} } };
-    draw([]); towns(v,ev).then(T=>{ if(T.length&&sheet.isConnected) draw(T); });
-    if(A().models) A().models(v,ev.t0,ev.t1).then(t=>{ const m=sheet.querySelector(".wxmod"); if(t&&m) m.textContent=t.replace(/^Model agreement on snow here: /,"Models: ").replace(/ across \d+ models/,""); });
+    // v446 only draw the town map when the towns show snow; otherwise show the hour-by-hour snow and temperature here
+    const hourly=()=>{ const s=hourSvg(H,ev,rng); if(s) box.innerHTML=s+`<div class="bslg"><span>Snow each hour (bars) and temperature (line) · model blend</span></div>`; else box.remove(); };
+    towns(v,ev).then(T=>{ if(!sheet.isConnected) return; if(T.filter(x=>x.s>=0.05).length>=2) draw(T); else hourly(); });
+    if(A().models) A().models(v,ev.t0,ev.t1).then(t=>{ const m=sheet.querySelector(".wxmod"); if(t&&/little or no snow/.test(t)) t="Some models show no snow here, so this may end up as just flurries."; if(t&&m) m.textContent=t.replace(/^Model agreement on snow here: /,"Models: ").replace(/ across \d+ models/,""); });
   }
   setInterval(()=>{ try{ document.querySelectorAll(".bsheet:not([data-wx])").forEach(s=>{ const k=s.querySelector(".bsht small"); if(k&&/^\s*WINTER/i.test(k.textContent)) fix(s); else if(k) s.dataset.wx="0"; }); }catch(e){} },120);
   window.SDR_WINTER={event,headline};

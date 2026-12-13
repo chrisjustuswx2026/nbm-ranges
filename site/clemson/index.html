@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="450";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="451";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -10919,15 +10919,16 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       return {t:ms,temp:p.temperature,feel:ap!=null?cF(ap):p.temperature,pop,qpf:q!=null?q/25.4:0,code:code(p.shortForecast,pop),gust:gu!=null?Math.max(sp,Math.round(gu*0.621371)):sp,wind:sp,wdir:DIR[p.windDirection]!=null?DIR[p.windDirection]:null,rh:rh!=null?rh:gv("relativeHumidity",ms),sky:gv("skyCover",ms),short:p.shortForecast}; });
   }catch(e){ return null; } }
   async function wx(la,lo){ const k=la.toFixed(2)+","+lo.toFixed(2); const c=WX[k]; if(c&&Date.now()-c.t<30*60e3) return c.p;
+    const sk="sdr-wx-"+k; try{ const S=JSON.parse(localStorage.getItem(sk)||"null"); if(S&&Date.now()-S.t<30*60e3&&S.h&&S.h.length){ const H=S.h; H.days=S.days||[]; H.src=S.src; const p0=Promise.resolve(H); WX[k]={t:S.t,p:p0}; return p0; } }catch(e){}
     const near=(()=>{ try{ const v=venue(); return Math.hypot((la-v.la)*69,(lo-v.lo)*69*Math.cos(la*Math.PI/180))<=25; }catch(e){ return false; } })();
     const dashWait=async()=>{ for(let i=0;i<24;i++){ const d=dashHours(la,lo); if(d) return d; await new Promise(r=>setTimeout(r,500)); } return null; };
-    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):nwsTry(la,lo))]).then(([O,N])=>{
-      if(!N||!N.length){ if(O) O.src="om"; return O; }
+    const p=Promise.all([omx(la,lo),(near?dashWait():Promise.resolve(null)).then(d=>d?Object.assign(d,{_dash:1}):Promise.race([nwsTry(la,lo),new Promise(r=>setTimeout(()=>r("slow"),8000))]))]).then(([O,N])=>{ const slow=N==="slow"; if(slow) N=null;
+      if(!N||!N.length){ if(O){ O.src="om"; if(slow) O._slow=1; } return O; }
       if(!O){ N.days=[]; N.src=N._dash?"dash":"nws"; return N; }
       const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src=N._dash?"dash":"nws";
       M.days=(O.days||[]).map(d=>{ const hh=N.filter(h=>h.t>=d.t&&h.t<d.t+864e5); if(hh.length<20) return d; return Object.assign({},d,{hi:Math.round(Math.max(...hh.map(h=>h.temp))),lo:Math.round(Math.min(...hh.map(h=>h.temp))),pop:Math.max(...hh.map(h=>h.pop)),qpf:hh.reduce((s,h)=>s+(h.qpf||0),0)}); });
       return M; });
-    WX[k]={t:Date.now(),p}; return p; }
+    WX[k]={t:Date.now(),p}; p.then(H=>{ try{ if(!H||!H.length||H._slow){ WX[k].t=Date.now()-28*60e3; return; } localStorage.setItem(sk,JSON.stringify({t:Date.now(),h:H.slice(0,400),days:H.days||[],src:H.src})); Object.keys(localStorage).filter(x=>x.startsWith("sdr-wx-")).slice(0,-8).forEach(x=>localStorage.removeItem(x)); }catch(e){} },()=>{}); return p; }
   /* v449 a reply with no temperatures (some small islands) used to show 0° everywhere: try the global model, else report no forecast */
   async function omx(la,lo){ const ok=h=>h&&h.filter(x=>x.temp!=null).length>=24; let H=null; try{ H=await omx0(la,lo,""); }catch(e){} if(!ok(H)){ try{ H=await omx0(la,lo,"&models=gfs_seamless"); }catch(e){} } return ok(H)?H:null; }
   function omx0(la,lo,mx){
@@ -10954,8 +10955,9 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     /* v443 an outdoor event isn't all clear when rain is likely in the hours just before or after it */ const N2=H.filter(h=>h.t>=s-2*3600e3&&h.t<en+2*3600e3), np=N2.length?Math.max(...N2.map(h=>h.pop)):0; if(np>=40&&np>pop&&!(th&&pop>=50)){ lv=Math.max(lv,1); why.push(`Rain chances up to ${r10(np)}% in the hours around it`); }
     if(far&&lv>1) lv=1;
     const good=pop<20&&np<30?"dry":pop<40&&np<40?"mostly dry":"";
-    const reason=lv?`${why.slice(0,2).join(" · ")}${win&&pop>=40?` · ${win}`:""}`:`Looks good · ${hi===lo?hi:`${lo}–${hi}`}°${good?`, ${good}`:""}`;
-    return {lv,pop:r10(pop),th,gust,hi,lo,reason:(far?"Early look · ":"")+reason,far,src:H.src||"om"}; }
+    /* v451 a 20–39% rain chance is worth watching, not all clear */ const wt=!lv&&!snow&&!fz&&(pop>=20||np>=30);
+    const reason=wt?`Watching · could be a passing shower or drizzle (${r10(Math.max(pop,np))}%) · ${hi===lo?hi:`${lo}–${hi}`}°`:lv?`${why.slice(0,2).join(" · ")}${win&&pop>=40?` · ${win}`:""}`:`Looks good · ${hi===lo?hi:`${lo}–${hi}`}°${good?`, ${good}`:""}`;
+    return {lv,pop:r10(pop),th,gust,hi,lo,reason:(far?"Early look · ":"")+reason,far,wt,src:H.src||"om"}; }
 
   // ---------- pushes ----------
   const ICON=["✅","⚠️","⛔"], WORD=["looking good","heads up","take action"];
@@ -11045,14 +11047,15 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   window.SDR_SWGEO=geo;
 
   // ---------- the panel ----------
-  let EV=load(), busy=false;
+  let EV=load(), busy=false; const SWOPEN=new Set();
   const WORDS={0:"ALL CLEAR",1:"HEADS UP",2:"TAKE ACTION"}, CLS={0:"clear",1:"headsup",2:"action"};
   function rows(){ const now=Date.now(); return EV.filter(e=>+new Date(e.end||e.start)+2*3600e3>now).sort((a,b)=>+new Date(a.start)-+new Date(b.start)); }
   function render(){ const box=document.getElementById("sched"), p=document.querySelector(".p-sched"); if(!box||!p) return; const R=rows();
     window.SDR_SCHED_UP=R.length?1:0;
-    if(R.length){ box.innerHTML=R.map(e=>{ const s=new Date(e.start), r=e.r, lv=r?r.lv:null;
-      return `<div class="ev ${lv==null||(r&&r.long)?"hold":CLS[lv]}" data-id="${e.id}"><div class="tm">${s.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${s.toLocaleDateString("en-US",{month:"short",day:"numeric"})}${e.allday?"":`<br>${tfmt(s)}`}</small></div><div class="nm">${esc(e.name)}<span>${r?esc(r.reason):s-Date.now()>16*864e5?"We'll start the long-range look about 2 weeks out":"Checking the forecast…"}${e.place?` · ${esc(e.place)}`:""}</span></div><span class="chip ${lv==null||(r&&r.long)?"hold":CLS[lv]}">${r&&r.long?"LONG RANGE":lv==null?"WATCHING":WORDS[lv]}</span><button type="button" class="swx" aria-label="Remove ${esc(e.name)}">✕</button></div>`; }).join("");
-      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.closest(".ev").dataset.id; EV=EV.filter(x=>x.id!==id); save(EV); render(); });
+    if(R.length){ const one=e=>{ const s=new Date(e.start), r=e.r, lv=r?r.lv:null;
+      return `<div class="ev ${lv==null||(r&&r.long)?"hold":CLS[lv]}" data-id="${e.id}"><div class="tm">${s.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${s.toLocaleDateString("en-US",{month:"short",day:"numeric"})}${e.allday?"":`<br>${tfmt(s)}`}</small></div><div class="nm">${esc(e.name)}<span>${r?esc(r.reason):s-Date.now()>16*864e5?"We'll start the long-range look about 2 weeks out":"Checking the forecast…"}${e.place?` · ${esc(e.place)}`:""}</span></div><span class="chip ${lv==null||(r&&(r.long||r.wt))?"hold":CLS[lv]}">${r&&r.long?"LONG RANGE":lv==null||(r&&r.wt)?"WATCHING":WORDS[lv]}</span><button type="button" class="swx" aria-label="Remove ${esc(e.name)}">✕</button></div>`; }; /* v451 a trip on back-to-back days shows as one row with a strip of days; tap it to open each day */ const G=[]; R.forEach(e=>{ const d0=new Date(e.start); d0.setHours(0,0,0,0); const k=[e.name,e.place||"",e.pn||""].join("|"), g=G.find(x=>x.k===k&&(d0-x.last)<=864e5+3600e3&&(d0-x.last)>0); if(g){ g.ev.push(e); g.last=+d0; } else G.push({k,ev:[e],last:+d0}); }); const dc=r=>!r||r.lv==null||r.long?"#3A4A6B":r.wt?"#5B7BB0":["#23A57F","#F5B800","#E5484D"][r.lv]; box.innerHTML=G.map(g=>{ if(g.ev.length<2) return one(g.ev[0]); const E=g.ev, a=new Date(E[0].start), z=new Date(E[E.length-1].start), gid=E[0].id, open=SWOPEN.has(gid), live=E.filter(e=>e.r&&e.r.lv!=null&&!e.r.long), w=live.length?Math.max(...live.map(e=>e.r.lv)):null, wt=w===0&&live.some(e=>e.r.wt), md={month:"short",day:"numeric"}; const bad=live.filter(e=>e.r.lv>0||e.r.wt).map(e=>new Date(e.start).toLocaleDateString("en-US",{weekday:"short"})+": "+e.r.reason.replace(/^(Early look · )?(Watching · )?/,"").replace(/ · \d+(–\d+)?°$/,"")); return `<div class="ev evg ${w==null?"hold":wt?"hold":CLS[w]}" data-ids="${E.map(e=>e.id).join(",")}" data-g="${gid}"><div class="tm">${a.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${a.toLocaleDateString("en-US",md)} – ${z.toLocaleDateString("en-US",a.getMonth()===z.getMonth()?{day:"numeric"}:md)}</small></div><div class="nm">${esc(E[0].name)}<span>${E.length} days${E[0].place?` · ${esc(E[0].place)}`:""}${bad.length?` · ${esc(bad.slice(0,2).join(" · "))}`:live.length?" · Looks good so far":""}</span></div><span class="chip ${w==null||wt?"hold":CLS[w]}">${w==null?"LONG RANGE":wt?"WATCHING":WORDS[w]}</span><button type="button" class="swx" aria-label="Remove ${esc(E[0].name)}">✕</button><div class="swstrip"><div class="swdays">${E.map(e=>{ const d=new Date(e.start); return `<button type="button" data-id="${e.id}" style="--c:${dc(e.r)}"><b>${d.toLocaleDateString("en-US",{weekday:"short"}).slice(0,2)}</b>${d.getDate()}</button>`; }).join("")}</div><em class="swmore">${open?"Hide days ▴":"Each day ▾"}</em></div></div>`+(open?`<div class="swsub">${E.map(one).join("")}</div>`:""); }).join("");
+      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const row=b.closest(".ev"), ids=row.dataset.ids?row.dataset.ids.split(","):[row.dataset.id]; if(ids.length>1&&!confirm(`Remove all ${ids.length} days of this trip?`)) return; EV=EV.filter(x=>!ids.includes(x.id)); save(EV); render(); });
+    box.querySelectorAll(".evg").forEach(r=>{ r.style.cursor="pointer"; r.style.touchAction="manipulation"; r.onclick=ev=>{ ev.stopPropagation(); if(ev.target.closest(".swx")) return; const d=ev.target.closest(".swdays button"); if(d){ if(window.SDR_SWBRIEF) SDR_SWBRIEF.open(d.dataset.id); return; } const g=r.dataset.g; if(SWOPEN.has(g)) SWOPEN.delete(g); else SWOPEN.add(g); render(); }; });
     /* v449 the whole row opens the event; iPhone Safari skips taps on plain rows that only a page-wide listener watches */
     box.querySelectorAll(".ev[data-id]").forEach(r=>{ r.style.cursor="pointer"; r.style.touchAction="manipulation"; r.onclick=ev=>{ if(ev.target.closest(".swx")) return; ev.stopPropagation(); if(window.SDR_SWBRIEF) SDR_SWBRIEF.open(r.dataset.id); }; }); }
     else if(window.SDR_SCHED_PROMO&&!SDR_SCHED_PROMO()){ box.innerHTML=""; }
@@ -14011,5 +14014,7 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
 #swb .swbed{position:fixed!important;inset:0!important;z-index:3650;max-height:none!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #swb .swbef input[type=date],#swb .swbef input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
 @media(max-width:760px){nav.tabs{flex-wrap:nowrap!important;grid-template-columns:repeat(6,1fr)!important}nav.tabs>button{flex:1 1 0!important;min-width:0!important;padding-left:2px!important;padding-right:2px!important;letter-spacing:.02em}}#tab-sw{position:relative}#tab-sw .sw2{display:block;font-size:9.5px;line-height:1.08;text-align:center;letter-spacing:.03em}#tab-sw i{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2F7CF6;color:#fff;font:800 10px/16px system-ui;font-style:normal;text-align:center;box-sizing:border-box}#tab-sw i[hidden]{display:none}body.cjb #tab-sw i{background:#F5B800;color:#0B1730}
+.swdays{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.swdays button{display:grid;place-items:center;min-width:34px;padding:4px 3px;border-radius:10px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);color:#F4F7FB;font:700 13px/1.15 inherit;cursor:pointer}.swdays button b{font-size:10.5px;letter-spacing:.06em;color:#C9D6E8;font-weight:800}
+.swmore{display:block;margin-top:7px;font-style:normal;font-size:13.5px;font-weight:700;color:#6FA8FF}.evg .swstrip{grid-column:2/-1;grid-row:2;min-width:0}.evg .tm{grid-row:1/3;align-self:start}.swsub{margin:0 0 6px 18px;border-left:2px solid rgba(111,168,255,.35)}
 </style>
 </body></html>

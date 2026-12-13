@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="447";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="448";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3604,6 +3604,10 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       const isDay = window.SDR_ISDAY ? SDR_ISDAY(now) : (now.getHours()>=7 && now.getHours()<19);
       setTimeout(()=>window.RAIN30&&RAIN30.check(),50);
       const visMi=obs.visibility&&obs.visibility.value!=null?Math.round(obs.visibility.value/1609.34*100)/100:null, dewF=obs.dewpoint&&obs.dewpoint.value!=null?F(obs.dewpoint.value):null;
+      /* v448 the station's cloud sensor only sees up to about 12,000 ft, so a gray, rainy deck above that reads "Fair" or "Partly Cloudy".
+         When the station says sunny/fair/partly but this hour's forecast says cloudy or wet, call it cloudy. */
+      try{ const st=String(obs&&obs.textDescription||""), fc=String(hp0&&hp0.shortForecast||""), pop=hp0&&hp0.probabilityOfPrecipitation?+hp0.probabilityOfPrecipitation.value||0:0;
+        if(obs&&/^(fair|clear|sunny|mostly sunny|mostly clear|partly cloudy|partly sunny|a few clouds)\b/i.test(st.trim())&&!/partly|mostly sunny|mostly clear|sunny|clear/i.test(fc)&&(/cloudy|overcast|rain|shower|drizzle|snow|sleet|fog/i.test(fc)||pop>=50)){ obs._stText=st; obs.textDescription=/^mostly cloudy/i.test(fc)?"Mostly Cloudy":"Cloudy"; } }catch(e){}
       window._NOWFC=(hp0&&hp0.shortForecast)||""; D.renderNow({ t, feel, feelK, cond:obs.textDescription, where:obs._st, wind, gust, hum, wbgt, vis:visMi, dew:dewF, wdeg: obs.windDirection&&obs.windDirection.value!=null?obs.windDirection.value:null, ico: (window.SDR_OBSICO?SDR_OBSICO(obs,ico(obs.textDescription, isDay),isDay):ico(obs.textDescription, isDay)) });
     }
 
@@ -9643,9 +9647,9 @@ window.SDR_MAPCARD=function(xmc,o){ if(!xmc) return; let c=xmc.querySelector(".m
     try{ const RN=window.RADAR_NEAR; if(RN&&!RN.none&&!RN.light&&RN.d<=3&&!/rain|shower|drizzle|storm|thunder|snow|sleet|ice|mix/i.test(cond)) cond=/sprinkle|light/.test(RN.cls||"")?"Light rain":"Rain"; }catch(e){}
     try{ if(O&&O._i0) O.ico=O._i0; const RN=window.RADAR_NEAR, hm=parseInt(O.hum,10), dryAir=isFinite(hm)&&hm<=50, quietR=RN&&(RN.none||RN.d>10);
       if((quietR||dryAir)&&/rain|shower|drizzle|sprinkle/i.test(cond)&&!/thunder|storm|snow|sleet|ice|mix|freez/i.test(cond)){
-        let fc=String(window._NOWFC||""); if(!fc||/rain|shower|drizzle|storm|thunder|snow|sleet|ice|mix|chance|likely/i.test(fc)) fc="Partly cloudy";
+        let fc=String(window._NOWFC||""); /* v448 a wet forecast or a station that just reported rain means a gray sky, not a partly cloudy one */ if(!fc) fc="Partly cloudy"; else if(/rain|shower|drizzle|storm|thunder|snow|sleet|ice|mix|likely|cloudy|overcast/i.test(fc)&&!/partly|mostly sunny/i.test(fc)) fc="Cloudy"; else if(/chance/i.test(fc)) fc="Mostly cloudy";
         cond=fc[0].toUpperCase()+fc.slice(1).toLowerCase(); const hr=new Date().getHours(), dayT=hr>=7&&hr<18, clr=/sunny|clear|fair/i.test(fc)&&!/partly|mostly cloudy/i.test(fc);
-        const ovc=!clr&&(/^(cl|rn|fog)$/.test(O._i0||O.ico||"")||(isFinite(hm)&&hm>=85)); if(ovc&&/partly|mostly sunny/i.test(cond)) cond="Cloudy"; O=Object.assign({},O,{_i0:O._i0||O.ico,ico:clr?(dayT?"sun":"clearnight"):ovc?"cl":(dayT?"pc":"pcn")}); } }catch(e){}
+        const ovc=!clr&&(/^(cl|rn|fog)$/.test(O._i0||O.ico||"")||(isFinite(hm)&&hm>=85)||/^(cloudy|mostly cloudy)$/i.test(cond)); if(ovc&&/partly|mostly sunny/i.test(cond)) cond="Cloudy"; O=Object.assign({},O,{_i0:O._i0||O.ico,ico:clr?(dayT?"sun":"clearnight"):ovc?"cl":(dayT?"pc":"pcn")}); } }catch(e){}
     try{ if(O.ico==="cl"&&/^(partly cloudy|mostly sunny|mostly clear skies|fair skies|clear skies|clear night|sunny)$/i.test(cond)) cond="Mostly cloudy"; }catch(e){}
     try{ const hm2=parseInt(O.hum,10); if(V!=null&&V<7&&isFinite(hm2)&&hm2>=88&&/^(cloudy|cloudy skies|mostly cloudy|overcast)$/i.test(cond)) cond=cond.replace(/ skies$/i,"")+" and misty"; }catch(e){}
     const feel=O.feel!=null&&O.t!=null&&Math.abs(O.feel-O.t)>=3?`${O.feelK&&O.feelK!=="FEELS LIKE"?O.feelK.toLowerCase().replace(/^./,c=>c.toUpperCase()):"Feels like"} ${O.feel}°`:"";

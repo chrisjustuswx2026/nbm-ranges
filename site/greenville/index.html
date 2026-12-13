@@ -2614,7 +2614,14 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="443";</script>
+<script>window.SDR_VER="444";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+(function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
+  fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
+    const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
+    try{ if(sessionStorage.getItem("sdr-reloaded-to")===String(j.v)) return; sessionStorage.setItem("sdr-reloaded-to",String(j.v)); }catch(e){}
+    location.reload(); }).catch(()=>{}); };
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") chk(); }); addEventListener("pageshow",chk); setInterval(chk,30*60e3); setTimeout(chk,60e3); })();
+</script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
 window.SDR_HOBBY=/Chris Justus/i.test(document.title); /* v441 Beach & Boating on SDR only where the site sits within 75 mi of an ocean beach we cover (any page, any signup) */ window.SDR_COAST=function(){ try{ const h=window.SDR_HOME&&SDR_HOME(), L=window.SDR_BEACHES&&SDR_BEACHES.list(); if(!h||!L||h.la==null) return false; const c=L.some(b=>b[4]&&Math.hypot((b[2]-h.la)*69,(b[3]-h.lo)*69*Math.cos(h.la*Math.PI/180))<=75); const s=document.getElementById("sdr-nobeach"); if(s) s.media=c?"not all":"all"; return c; }catch(e){ return false; } }; if(!window.SDR_HOBBY){ const sb=document.createElement("style"); sb.id="sdr-nobeach"; sb.textContent=".p-beach{display:none!important}"; (document.head||document.documentElement).appendChild(sb); const st=document.createElement("style"); st.textContent=".p-hf,.p-ski{display:none!important}"; (document.head||document.documentElement).appendChild(st); }</script><style>.shd .ver{margin-left:auto;margin-right:10px;font-family:var(--display);font-weight:700;letter-spacing:.1em;font-size:11px;color:var(--dim)}</style>
 <script>
@@ -10806,19 +10813,28 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   const WX={};
   // v443: US places use the same National Weather Service forecast as the dashboard's day view and hour by hour (hourly + forecast grid);
   // Open-Meteo only fills the hours past the weather service's 7 days and places outside the US. Before this, Schedule Watch said 10% while the day view said 80%.
+  // v444: an event within 25 miles of the dashboard's place uses the dashboard's own hourly forecast (the exact numbers on Hour by hour and the day view),
+  // so the two can never disagree. Farther US places ask the weather service (one retry); Open-Meteo only past its 7 days or outside the US.
+  const swCode=(s,pop)=>{ s=String(s||"").toLowerCase(); if(/thunder|t-storm/.test(s)) return 95; if(/freezing|sleet|ice pellets/.test(s)) return 67; if(/snow|flurr/.test(s)) return /shower/.test(s)?85:73; if(/drizzle/.test(s)) return 51; if(/rain|shower/.test(s)) return pop<30?3:/shower/.test(s)?80:/heavy/.test(s)?65:61; if(/fog/.test(s)) return 45; if(/partly/.test(s)) return 2; if(/mostly sunny|mostly clear/.test(s)) return 1; if(/sunny|clear/.test(s)) return 0; return 3; };
+  const DIRS={N:0,NNE:22,NE:45,ENE:67,E:90,ESE:112,SE:135,SSE:157,S:180,SSW:202,SW:225,WSW:247,W:270,WNW:292,NW:315,NNW:337};
+  function dashHours(la,lo){ try{ const v=venue(); const dy=(la-v.la)*69, dx=(lo-v.lo)*69*Math.cos(la*Math.PI/180); if(Math.hypot(dx,dy)>25) return null;
+    const A=(window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[]; if(A.length<24) return null;
+    return A.map(h=>{ const w=String(h.wind||""), d=(w.match(/^[A-Z]{1,3}/)||[""])[0], sp=+((w.match(/\d+/g)||["0"]).pop()), pop=h.pop||0;
+      return {t:+new Date(h.t),temp:h.temp,feel:h.feel!=null?h.feel:h.temp,pop,qpf:h.qpf||0,code:(h.thunder>=30&&pop>=30)?95:swCode(h.short,pop),gust:h.gust!=null?Math.max(sp,h.gust):sp,wind:sp,wdir:DIRS[d]!=null?DIRS[d]:null,rh:h.rh,sky:h.sky,short:h.short}; });
+  }catch(e){ return null; } }
+  async function nwsTry(la,lo){ const a=await nwsHours(la,lo); if(a&&a.length) return a; await new Promise(r=>setTimeout(r,1500)); return nwsHours(la,lo); }
   async function nwsHours(la,lo){ try{
     const k="sdr-nwspt-"+la.toFixed(3)+","+lo.toFixed(3); let P=null; try{ P=JSON.parse(localStorage.getItem(k)||"null"); }catch(e){}
     if(!P){ const r=await fetch(`https://api.weather.gov/points/${la.toFixed(4)},${lo.toFixed(4)}`); if(!r.ok) return null; const j=await r.json(); if(!j.properties||!j.properties.forecastHourly) return null; P={h:j.properties.forecastHourly,g:j.properties.forecastGridData}; try{ localStorage.setItem(k,JSON.stringify(P)); }catch(e){} }
     const [hj,gj]=await Promise.all([fetch(P.h).then(r=>r.ok?r.json():null).catch(()=>null),fetch(P.g).then(r=>r.ok?r.json():null).catch(()=>null)]);
     const per=hj&&hj.properties&&hj.properties.periods; if(!per||!per.length) return null; const G=(gj&&gj.properties)||{};
     const gv=(name,ms,ph)=>{ const v=G[name]&&G[name].values; if(!v) return null; for(const x of v){ const [st,dur]=x.validTime.split("/"); const t0=+new Date(st); const m=dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/); const h=(m?((+m[1]||0)*24+(+m[2]||0)):1)||1; if(ms>=t0&&ms<t0+h*3600e3) return x.value==null?null:(ph?x.value/h:x.value); } return null; };
-    const cF=c=>c==null?null:Math.round(c*9/5+32), DIR={N:0,NNE:22,NE:45,ENE:67,E:90,ESE:112,SE:135,SSE:157,S:180,SSW:202,SW:225,WSW:247,W:270,WNW:292,NW:315,NNW:337};
-    const code=(s,pop)=>{ s=String(s||"").toLowerCase(); if(/thunder|t-storm/.test(s)) return 95; if(/freezing|sleet|ice pellets/.test(s)) return 67; if(/snow|flurr/.test(s)) return /shower/.test(s)?85:73; if(/drizzle/.test(s)) return 51; if(/rain|shower/.test(s)) return pop<30?3:/shower/.test(s)?80:/heavy/.test(s)?65:61; if(/fog/.test(s)) return 45; if(/partly/.test(s)) return 2; if(/mostly sunny|mostly clear/.test(s)) return 1; if(/sunny|clear/.test(s)) return 0; return 3; };
+    const cF=c=>c==null?null:Math.round(c*9/5+32), DIR=DIRS, code=swCode;
     return per.map(p=>{ const ms=+new Date(p.startTime), pop=(p.probabilityOfPrecipitation&&p.probabilityOfPrecipitation.value)||0, sp=+((String(p.windSpeed||"").match(/\d+/g)||["0"]).pop()), ap=gv("apparentTemperature",ms), gu=gv("windGust",ms), q=gv("quantitativePrecipitation",ms,1), rh=p.relativeHumidity&&p.relativeHumidity.value;
       return {t:ms,temp:p.temperature,feel:ap!=null?cF(ap):p.temperature,pop,qpf:q!=null?q/25.4:0,code:code(p.shortForecast,pop),gust:gu!=null?Math.max(sp,Math.round(gu*0.621371)):sp,wind:sp,wdir:DIR[p.windDirection]!=null?DIR[p.windDirection]:null,rh:rh!=null?rh:gv("relativeHumidity",ms),sky:gv("skyCover",ms),short:p.shortForecast}; });
   }catch(e){ return null; } }
   async function wx(la,lo){ const k=la.toFixed(2)+","+lo.toFixed(2); const c=WX[k]; if(c&&Date.now()-c.t<30*60e3) return c.p;
-    const p=Promise.all([omx(la,lo),nwsHours(la,lo)]).then(([O,N])=>{
+    const p=Promise.all([omx(la,lo),dashHours(la,lo)||nwsTry(la,lo)]).then(([O,N])=>{
       if(!N||!N.length){ if(O) O.src="om"; return O; }
       if(!O){ N.days=[]; N.src="nws"; return N; }
       const a=N[0].t, z=N[N.length-1].t, M=O.filter(h=>h.t<a).concat(N,O.filter(h=>h.t>z)); M.src="nws";

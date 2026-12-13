@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="446";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="447";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3313,7 +3313,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   document.getElementById("venue").addEventListener("click", ()=>{ vm.hidden = !vm.hidden; });
   vm.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; setVenue(b.dataset.v); vm.hidden = true; });
   const WORD = { clear:"ALL CLEAR", headsup:"HEADS UP", action:"TAKE ACTION", hold:"REVIEWING" };
-  function renderSched(){
+  function renderSched(){ if(window.SDR_SW&&SDR_SW.count()) return; /* v447 Schedule Watch owns the list */
     document.getElementById("sched").innerHTML = events.map(e =>
       `<div class="ev ${e.s}"><div class="tm">${e.t.replace(/ (AM|PM)/,"<small>$1</small>")}</div>
        <div class="nm">${e.n}<span>${e.r}</span></div><span class="chip ${e.s}">${WORD[e.s]}</span></div>`).join("");
@@ -10945,7 +10945,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   function parse(txt,fname){ if(/BEGIN:VCALENDAR|BEGIN:VEVENT/.test(txt)) return fromICS(txt); if(/\.csv$|\.tsv$/i.test(fname||"")||/^[^\n]*(date|time|event)[^\n]*,/i.test(txt)) return fromCSV(txt); return String(txt).split(/\r?\n/).map(fromLine).filter(Boolean); }
 
   // ---------- places ----------
-  const GEO={}; async function geo(place){ if(!place) return null; place=String(place).trim().replace(/^(.+?)\s+([A-Za-z]{2})$/,"$1, $2"); if(GEO[place]!==undefined) return GEO[place];
+  const GEO={}; async function geo(place){ if(!place) return null; try{ const M=JSON.parse(localStorage.getItem("sdr-geopick")||"{}"), k=String(place).trim().toLowerCase(); if(M[k]) return Promise.resolve({la:M[k][0],lo:M[k][1],name:String(place)}); }catch(e){} place=String(place).trim().replace(/^(.+?)\s+([A-Za-z]{2})$/,"$1, $2"); if(GEO[place]!==undefined) return GEO[place];
     // v439 anywhere in the world: US first when the place names a state (or is one word), else worldwide, matched on the country or region given ("Bannerman Town, Eleuthera, Bahamas")
     const AB={AL:"Alabama",AR:"Arkansas",AZ:"Arizona",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",IA:"Iowa",ID:"Idaho",IL:"Illinois",IN:"Indiana",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",MA:"Massachusetts",MD:"Maryland",ME:"Maine",MI:"Michigan",MN:"Minnesota",MO:"Missouri",MS:"Mississippi",MT:"Montana",NC:"North Carolina",ND:"North Dakota",NE:"Nebraska",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NV:"Nevada",NY:"New York",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VA:"Virginia",VT:"Vermont",WA:"Washington",WI:"Wisconsin",WV:"West Virginia",WY:"Wyoming"};
     const parts=place.split(",").map(x=>x.trim()).filter(Boolean), last=parts[parts.length-1]||"", stName=AB[last.toUpperCase()]||Object.values(AB).find(n=>n.toLowerCase()===last.toLowerCase())||null;
@@ -11128,6 +11128,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   setTimeout(go,2500); setInterval(()=>{ ui(); check(); },30*60e3); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) check(); });
   // keep our rows if the old code redraws the list
   setInterval(()=>{ const b=document.getElementById("sched"); if(b&&rows().length&&!b.querySelector(".swx")) render(); },3000);
+  { const b=document.getElementById("sched"); if(b) new MutationObserver(()=>{ if(rows().length&&!b.querySelector(".swx")) render(); }).observe(b,{childList:true}); }
 })();
 </script>
 <style>
@@ -11414,7 +11415,7 @@ ${o.body}
   let ov=null;
   async function open(id,opt){ opt=opt||{}; if(!ov){ ov=document.createElement("div"); ov.id="swb"; ov.innerHTML=`<div class="swbt"><button type="button" class="swbx">‹ Back</button><button type="button" class="swbe">Edit</button><label class="swbm"><span>UPDATES</span><select><option value="changes">Alerts on</option><option value="off">Alerts off</option></select></label><button type="button" class="swbp">PRINT / SAVE PDF</button></div><div class="swbst"></div><div class="swbok" hidden></div><iframe title="Event forecast"></iframe><form class="swbed" hidden autocomplete="off"><div class="swbeh"><button type="button" class="swbec">Cancel</button><b>EDIT EVENT</b><button type="submit" class="swbes">Save</button></div><div class="swbef"><label>Event name<input name="nm" maxlength="80"></label><label>Date<input name="d" type="date"></label><label class="swbea"><input name="ad" type="checkbox"> All day</label><div class="swbtm"><label>Starts<input name="s" type="time"></label><label>Ends<input name="e" type="time"></label></div><label>Place<input name="pl" placeholder="Town, state or country · blank = your site"></label><p class="swber" hidden></p></div></form>`; document.body.appendChild(ov);
       const ed=ov.querySelector(".swbed"), q=k=>ed.querySelector(`[name=${k}]`), p2=n=>String(n).padStart(2,"0"), dS=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`, tS=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`, adSync=()=>{ ed.querySelector(".swbtm").hidden=q("ad").checked; };
-      q("ad").onchange=adSync; ov.querySelector(".swbec").onclick=()=>{ ed.hidden=true; };
+      q("ad").onchange=adSync; ov.querySelector(".swbec").onclick=()=>{ ed.hidden=true; }; if(window.SDR_PLACEPICK) SDR_PLACEPICK(q("pl"));
       ov.querySelector(".swbe").onclick=()=>{ const e=SDR_SW.list().find(x=>x.id===ov.dataset.id); if(!e) return; const s=new Date(e.start), en=e.end?new Date(e.end):null;
         q("nm").value=e.name||""; q("d").value=dS(s); q("ad").checked=!!e.allday; q("s").value=e.allday?"":tS(s); q("e").value=(en&&!e.allday)?tS(en):""; q("pl").value=e.place||""; ed.querySelector(".swber").hidden=true; adSync(); ed.hidden=false; };
       ed.onsubmit=async ev=>{ ev.preventDefault(); const id=ov.dataset.id, err=ed.querySelector(".swber"), bad=t=>{ err.textContent=t; err.hidden=false; };
@@ -13890,4 +13891,31 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
     Promise.resolve(SDR_WARNGO(a)).then(ok=>{ if(!ok&&window.SDR_ALERTBRIEF) SDR_ALERTBRIEF.open(a); }); }catch(_){} },true);
 })();
 </script>
+<script>
+/* v447 worldwide place search for Schedule Watch: type a town, pick it from the list (city, region, country) */
+(function(){ const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function keep(label,la,lo){ try{ const M=JSON.parse(localStorage.getItem("sdr-geopick")||"{}"); M[label.trim().toLowerCase()]=[+la,+lo]; const k=Object.keys(M); if(k.length>200) delete M[k[0]]; localStorage.setItem("sdr-geopick",JSON.stringify(M)); }catch(e){} }
+  window.SDR_PLACEPICK=function(inp){ if(!inp||inp._pk) return; inp._pk=1; inp.setAttribute("autocomplete","off"); const host=inp.parentElement; host.style.position="relative"; const L=document.createElement("div"); L.className="swpl"; L.hidden=true; host.appendChild(L); let t=0, seq=0;
+    const shut=()=>{ L.hidden=true; L.innerHTML=""; };
+    inp.addEventListener("input",()=>{ clearTimeout(t); const v=inp.value.trim(); if(v.length<2) return shut(); t=setTimeout(async()=>{ const my=++seq; try{ const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v.split(",")[0])}&count=10&language=en&format=json`); const j=await r.json(); if(my!==seq) return; const R=(j.results||[]).slice(0,8);
+      if(!R.length){ L.innerHTML=`<p>No match yet. Try the nearest town or city.</p>`; L.hidden=false; return; }
+      L.innerHTML=R.map((x,i)=>`<button type="button" data-i="${i}"><b>${E(x.name)}</b><span>${E([x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", "))}</span></button>`).join(""); L.hidden=false;
+      L.querySelectorAll("button").forEach(b=>b.onpointerdown=b.onclick=ev=>{ ev.preventDefault(); const x=R[+b.dataset.i], lab=[x.name,x.admin1&&x.admin1!==x.name?x.admin1:"",x.country].filter(Boolean).join(", "); inp.value=lab; keep(lab,x.latitude,x.longitude); shut(); inp.dispatchEvent(new Event("change")); }); }catch(e){} },280); });
+    inp.addEventListener("blur",()=>setTimeout(shut,250)); };
+  const go=()=>{ const p=document.getElementById("sw-p"); if(p) SDR_PLACEPICK(p); else setTimeout(go,1500); }; go();
+  /* bottom bar: an EVENTS button that opens Schedule Watch */
+  const tab=()=>{ const nav=document.querySelector("nav.tabs"); if(!nav||document.getElementById("tab-sw")) return; const b=document.createElement("button"); b.type="button"; b.id="tab-sw"; b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>EVENTS<i hidden></i>`;
+    b.addEventListener("click",ev=>{ ev.stopPropagation(); ev.preventDefault(); if(window.SDR_GLANCE) SDR_GLANCE.open("sched"); else { const s=document.querySelector(".p-sched"); if(s) s.scrollIntoView({behavior:"smooth"}); } },true);
+    const ref=nav.querySelector('[data-pane="briefing"]'); nav.insertBefore(b,ref||null);
+    const cnt=()=>{ const n=window.SDR_SW?SDR_SW.count():0, i=b.querySelector("i"); i.hidden=!n; i.textContent=n>9?"9+":n; }; cnt(); setInterval(cnt,5000); };
+  if(document.readyState==="loading") addEventListener("DOMContentLoaded",tab); else tab(); setTimeout(tab,2000);
+})();
+</script>
+<style>
+.swpl{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:40;background:#0E1B33;border:1px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden;max-height:300px;overflow-y:auto}.swpl[hidden]{display:none}
+.swpl button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);color:#F4F7FB;padding:11px 14px;font:inherit;cursor:pointer}.swpl button:last-child{border-bottom:0}.swpl button b{display:block;font-size:15px;font-weight:700}.swpl button span{display:block;font-size:12.5px;color:#9FB3CC;margin-top:2px}.swpl p{margin:0;padding:12px 14px;color:#9FB3CC;font-size:13.5px}
+#swb .swbed{position:fixed!important;inset:0!important;z-index:3650;max-height:none!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#swb .swbef input[type=date],#swb .swbef input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+@media(max-width:760px){nav.tabs{flex-wrap:nowrap!important;grid-template-columns:repeat(6,1fr)!important}nav.tabs>button{flex:1 1 0!important;min-width:0!important;padding-left:2px!important;padding-right:2px!important;letter-spacing:.02em}}#tab-sw{position:relative}#tab-sw i{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2F7CF6;color:#fff;font:800 10px/16px system-ui;font-style:normal;text-align:center;box-sizing:border-box}#tab-sw i[hidden]{display:none}body.cjb #tab-sw i{background:#F5B800;color:#0B1730}
+</style>
 </body></html>

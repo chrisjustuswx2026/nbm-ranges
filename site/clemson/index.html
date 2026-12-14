@@ -2614,7 +2614,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="454";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="455";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -10715,18 +10715,22 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
       const day=dd===0?"Today":dd===1?"Tomorrow":dd<7?d.toLocaleDateString("en-US",{weekday:"long"}):d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
       if(e.allday) return day; const h=d.getHours(), m=d.getMinutes(); const t=h===12&&!m?"Noon":h===0&&!m?"Midnight":d.toLocaleTimeString("en-US",{hour:"numeric",minute:m?"2-digit":undefined}); return `${day} · ${t}`; };
     let html;
+    /* v455 branded Schedule Watch header: the page's own logo (whatever brand this app is), wordmark, live dot */
+    const bimg=document.querySelector("#brand img"), blg=bimg&&bimg.src?`<img class="shlogo" alt="" src="${esc(bimg.src)}">`:`<i>${IC.sched}</i>`;
+    const swhd=`<span class="shbrand">${blg}<span class="shwm"><em>SCHEDULE WATCH</em><small><s class="shlive"></s>Live · checked every few hours</small></span></span>`;
     const only=/Chris Justus/i.test(document.title||"")?"ONLY ON CJWX":"ONLY ON SDR";
-    if(!n) html=`<button type="button" class="shadd shempty"><i>${IC.sched}</i><span><em>SCHEDULE WATCH</em><u class="shonly">${only}</u><b>We'll watch the weather for your plans</b><small class="shwhy">Add a game, trip or wedding. We check it every few hours and tell you the moment the forecast changes.</small><span class="shqs"><i>Trip</i><i>Game</i><i>Wedding</i><i>Practice</i></span></span><s>+</s></button>`;
+    if(!n) html=`<button type="button" class="shadd shempty"><span>${swhd}<u class="shonly">${only}</u><b>We'll watch the weather for your plans</b><small class="shwhy">Add a game, trip or wedding. We check it every few hours and tell you the moment the forecast changes.</small><span class="shqs"><i>Trip</i><i>Game</i><i>Wedding</i><i>Practice</i></span></span><s>+</s></button>`;
     else{ const G=[]; L.forEach(e=>{ const d0=new Date(e.start); d0.setHours(0,0,0,0); const k=e.name+"|"+(e.place||""), g=G.find(x=>x.k===k&&d0-x.last>0&&d0-x.last<=864e5+3600e3); if(g){ g.ev.push(e); g.last=+d0; } else G.push({k,ev:[e],last:+d0}); });
       const rk=e=>!e.r||e.r.lv==null||e.r.long?-1:e.r.wt&&!e.r.lv?0.5:e.r.lv, md={month:"short",day:"numeric"};
       const rows=G.slice(0,3).map(g=>{ if(g.ev.length<2) return null; const E=g.ev, w=E.reduce((m,e)=>rk(e)>rk(m)?e:m,E[0]), [c,wd]=pill(w), a=new Date(E[0].start), z=new Date(E[E.length-1].start);
         return `<button type="button" class="shr" data-id="${esc(w.id)}"><span><b>${esc(E[0].name)}</b><small>${a.toLocaleDateString("en-US",md)} – ${z.toLocaleDateString("en-US",a.getMonth()===z.getMonth()?{day:"numeric"}:md)} · ${E.length} days${E[0].place?` · ${esc(E[0].place)}`:""}</small></span><u class="${c}">${wd}</u></button>`; });
       const rows1=G.slice(0,3).map((g,i)=>rows[i]||(e=>{ const [c,w]=pill(e); return `<button type="button" class="shr" data-id="${esc(e.id)}"><span><b>${esc(e.name)}</b><small>${esc(when(e))}${e.place?` · ${esc(e.place)}`:""}</small></span><u class="${c}">${w}</u></button>`; })(g.ev[0])).join("");
       n=G.length;
-      html=`<div class="shk"><i>${IC.sched}</i><em>SCHEDULE WATCH</em><button type="button" class="shall">${n>3?`All ${n}`:"View all"} ›</button></div><div class="shl">${rows1}</div><button type="button" class="shadd">+ Add plans</button>`; }
+      html=`<div class="shk">${swhd}<button type="button" class="shall">${n>3?`All ${n}`:"View all"} ›</button></div><div class="shl">${rows1}</div><button type="button" class="shadd">+ Add plans</button>`; }
     if(false){ const rows=L.slice(0,2).map(e=>{ const [c,w]=pill(e); return `<button type="button" class="shr" data-id="${esc(e.id)}"><span><b>${esc(e.name)}</b><small>${esc(when(e))}${e.place?` · ${esc(e.place)}`:""}</small></span><u class="${c}">${w}</u></button>`; }).join("");
       html=`<div class="shk"><i>${IC.sched}</i><em>SCHEDULE WATCH</em><button type="button" class="shall">${n>2?`All ${n}`:"View all"} ›</button></div><div class="shl">${rows}</div><button type="button" class="shadd">+ Add plans</button>`; }
     h.classList.toggle("act",L.some(e=>e.r&&!e.r.long&&e.r.lv===2));
+    const wlv=L.reduce((m,e)=>!e.r||e.r.long||e.r.lv==null?m:Math.max(m,e.r.lv),-1); h.dataset.lv=n?(wlv===2?"act":wlv===1?"warn":wlv===0?"ok":"hold"):"none";
     if(h.dataset.h!==html){ h.innerHTML=html; h.dataset.h=html; } h.hidden=false;
     /* v453 Schedule Watch sits right under What's Next: our signature feature, not something to scroll past */
     let nxA=document.getElementById("next"); while(nxA&&nxA.parentElement&&nxA.parentElement!==o) nxA=nxA.parentElement; if(nxA&&nxA.parentElement===o){ if(nxA.nextElementSibling!==h) nxA.insertAdjacentElement("afterend",h); return; } if(document.getElementById("next")&&!o.contains(document.getElementById("next"))){ const rd=o.querySelector(":scope > .two"); if(rd){ if(rd.nextElementSibling!==h) rd.insertAdjacentElement("afterend",h); } else if(o.firstElementChild!==h) o.prepend(h); return; }
@@ -10825,6 +10829,15 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
 #schedhero .shempty span{flex:1;min-width:0}#schedhero .shempty em{display:block;font-style:normal;font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:11px;color:#93C5FD}
 #schedhero .shempty b{display:block;font-size:17px;font-weight:700;color:var(--fg);margin-top:2px}#schedhero .shempty small{display:block;font-size:13.5px;color:var(--muted);line-height:1.35;margin-top:1px}
 #schedhero .shempty s{text-decoration:none;flex:none;width:38px;height:38px;border-radius:50%;background:#2F7CF6;color:#fff;display:grid;place-items:center;font-size:24px;font-weight:600;line-height:1}#schedhero .shonly{display:inline-block;text-decoration:none;margin:4px 0 2px;padding:2px 6px;border-radius:4px;background:rgba(245,184,0,.16);color:#F5C518;font-size:10px;letter-spacing:.1em;vertical-align:1px}
+#schedhero{border-left:4px solid #60A5FA}#schedhero[data-lv="ok"]{border-left-color:#23A57F}#schedhero[data-lv="warn"]{border-left-color:#F5B800}#schedhero[data-lv="act"]{border-left-color:#E5484D}
+#schedhero .shbrand{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+#schedhero .shlogo{flex:none;height:30px;width:auto;max-width:76px;object-fit:contain;border-radius:7px;background:#fff;padding:3px 5px}
+#schedhero .shwm{display:block;min-width:0}#schedhero .shwm em{display:block;font-style:normal;font-family:var(--display);font-weight:900;letter-spacing:.12em;font-size:15px;line-height:1.1;color:var(--fg)}
+#schedhero .shwm small{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap}
+#schedhero .shwm s.shlive{flex:none;width:7px;height:7px;border-radius:50%;background:#23A57F;box-shadow:0 0 0 0 rgba(35,165,127,.6);animation:shpulse 2s infinite;text-decoration:none}
+@keyframes shpulse{0%{box-shadow:0 0 0 0 rgba(35,165,127,.55)}70%{box-shadow:0 0 0 7px rgba(35,165,127,0)}100%{box-shadow:0 0 0 0 rgba(35,165,127,0)}}
+@media(prefers-reduced-motion:reduce){#schedhero .shwm s.shlive{animation:none}}
+#schedhero .shempty .shbrand{margin-bottom:6px}#schedhero .shempty .shwm em{font-size:15px;color:var(--fg);letter-spacing:.12em}#schedhero .shempty .shwm small{display:flex;font-size:11.5px;margin:2px 0 0}
 #schedhero .shadd.shbig{text-align:center;border:0;background:#2F7CF6!important;color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:700}
 /* ---------- the sheet ---------- */
 #glsheet{position:fixed;inset:0;z-index:3200}

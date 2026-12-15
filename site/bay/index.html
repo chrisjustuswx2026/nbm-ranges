@@ -7,6 +7,13 @@
   let safe=+(localStorage.getItem("sdr-safe")||0); if(p&&p.clean===false&&now-p.t<15*60000){ safe=now+24*3600e3; try{ localStorage.setItem("sdr-safe",String(safe)); }catch(e){} }
   if(new URLSearchParams(location.search).get("safe")==="0"){ safe=0; try{ localStorage.removeItem("sdr-safe"); }catch(e){} }
   window.SDR_SAFE=safe>now;
+  /* v459 crash log: the last 40 steps are kept on the phone; if the page dies, the next visit keeps them. Open the page with ?crumbs=1 to see them. */
+  try{ const prev=localStorage.getItem("sdr-crumbs"); if(prev&&p&&p.clean===false) localStorage.setItem("sdr-crumbs-prev",prev); }catch(e){}
+  const CR=[]; window.SDR_CRUMB=s=>{ try{ CR.push(new Date().toTimeString().slice(0,8)+" "+s); if(CR.length>40) CR.shift(); localStorage.setItem("sdr-crumbs",JSON.stringify(CR)); }catch(e){} };
+  SDR_CRUMB("open v"+(document.documentElement.dataset.v||"")+(window.SDR_PHONE?" phone":"")+(window.SDR_SAFE?" safe":""));
+  addEventListener("load",()=>SDR_CRUMB("loaded v"+window.SDR_VER));
+  addEventListener("error",e=>SDR_CRUMB("error: "+String(e.message||"").slice(0,80)));
+  if(new URLSearchParams(location.search).get("crumbs")==="1") addEventListener("load",()=>{ let a=[]; try{ a=JSON.parse(localStorage.getItem("sdr-crumbs-prev")||"[]"); }catch(e){} const d=document.createElement("pre"); d.style.cssText="position:fixed;inset:10px;z-index:999999;background:#0E1A33;color:#fff;font:12px/1.4 monospace;padding:12px;overflow:auto;white-space:pre-wrap;border-radius:10px"; d.textContent="LAST VISIT THAT ENDED IN A CRASH\n\n"+(a.join("\n")||"(none recorded)"); d.onclick=()=>d.remove(); document.body.appendChild(d); });
   const mark=c=>{ try{ localStorage.setItem(K,JSON.stringify({t:Date.now(),clean:c})); }catch(e){} };
   mark(false); setInterval(()=>{ if(!document.hidden) mark(false); },20000);
   document.addEventListener("visibilitychange",()=>mark(document.hidden)); addEventListener("pagehide",()=>mark(true)); }catch(e){} })();
@@ -2626,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="458";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="459";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3792,7 +3799,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   setTimeout(()=>{ try{ if(!window.SDR_GL&&window.SDR_RMAP&&SDR_RMAP.getMaxZoom()>13) SDR_RMAP.setMaxZoom(13); }catch(e){} },4000);   /* v381 no street map on this device: the radar stops at 13 */
   const m=L.map("rmap",{zoomControl:true,attributionControl:true,scrollWheelZoom:"center",minZoom:4,maxZoom:16,preferCanvas:true,zoomSnap:0.5,wheelPxPerZoomLevel:90}).setView(site,9);
   m.zoomControl.setPosition("topright");
-  m.attributionControl.setPrefix(""); m.attributionControl.addAttribution("Radar: NEXRAD"); window.SDR_RMAP=m;
+  m.attributionControl.setPrefix(""); m.attributionControl.addAttribution("Radar: NEXRAD"); window.SDR_RMAP=m; m.on("zoomend",()=>window.SDR_CRUMB&&SDR_CRUMB("radar zoom "+m.getZoom()));
   // land fill sits UNDER the radar; county and state lines sit ON TOP of it, like a TV radar
   m.createPane("land"); m.getPane("land").style.zIndex = 150;
   m.createPane("lines"); m.getPane("lines").style.zIndex = 350; m.getPane("lines").style.pointerEvents = "none";
@@ -3829,7 +3836,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       const x0=-E+c.x*size, x1=x0+size, y1=E-c.y*size, y0=y1-size;
       return `https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${mrmsPx},${mrmsPx}&format=png32&transparent=true&dpi=96&f=image&_=${this._stamp||0}`; } });
   // v122: tiles pass through a canvas that drops weak returns and lone pixels (TV-style clean mosaic). Raw tiles are the fallback if the image can't be read.
-  window.RADAR_CLEAN = window.RADAR_CLEAN!==false;
+  window.RADAR_CLEAN = window.RADAR_CLEAN!==false && !window.SDR_PHONE;   // v459 phones show the radar tiles as they come (no per-pixel cleanup on the phone)
   const CleanTiles = L.TileLayer.extend({
     createTile(coords, done){ const tile=document.createElement("canvas"); const sz=this.getTileSize(); tile.width=sz.x; tile.height=sz.y; tile.className="rtile";
       const img=new Image(); img.crossOrigin="anonymous";
@@ -3909,7 +3916,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   m.on("zoomend",rblur); setTimeout(rblur,0);
   m.on("movestart zoomstart",()=>{ window._radarBusy=true; }); m.on("moveend zoomend",()=>{ setTimeout(()=>{ window._radarBusy=false; },150); });
   function mosaic(){
-    clear(); buildFrames(); refresh=setInterval(()=>{ if(!document.hidden) buildFrames(); }, RADAR.refreshMs);
+    window.SDR_CRUMB&&SDR_CRUMB("radar mosaic loop="+!!window._radarLoop); clear(); buildFrames(); refresh=setInterval(()=>{ if(!document.hidden) buildFrames(); }, RADAR.refreshMs);
     let i=0; window._radarPaused=false;
     const step=()=>{ if(document.hidden){ timer=setTimeout(step,1500); return; } if(window._radarBusy||(!window._radarReady&&layers.length>1)){ if(layers.length){ const L=layers[layers.length-1]; L.setOpacity(.92); } timer=setTimeout(step,250); return; } if(!window._radarPaused){ i=Math.min(i,layers.length-1); layers.forEach((f,j)=>f.setOpacity(j===i?.92:0));
         const mins=(layers.length-1-i)*5; const fb=Math.floor(Date.now()/300000)*300000, tfmt=d=>new Date(d).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()+" "+new Date(d).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}); src.textContent = mins? tfmt(fb-mins*60000) : "NOW · "+tfmt(Date.now()); stamp(mins?fb-mins*60000:Date.now(), mins?"":"LATEST"); }
@@ -4006,7 +4013,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   zv.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) window.RADAR_VIEW(b.dataset.v); });
   const rbox=document.getElementById("rmap").closest(".radar");
   const COARSE=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
-  const setFull=on=>{ rbox.classList.toggle("rfull",on); document.body.classList.toggle("rfull-on",on); fs.textContent=on?"✕":"⛶"; fs.title=on?"Exit full screen":"Full screen"; setTimeout(()=>m.invalidateSize(),60);
+  const setFull=on=>{ window.SDR_CRUMB&&SDR_CRUMB("radar full "+on); rbox.classList.toggle("rfull",on); document.body.classList.toggle("rfull-on",on); fs.textContent=on?"✕":"⛶"; fs.title=on?"Exit full screen":"Full screen"; setTimeout(()=>m.invalidateSize(),60);
     if(COARSE){ if(on) m.dragging.enable(); else m.dragging.disable(); const h=document.getElementById("rhint"); if(h) h.hidden=on; } };
   if(COARSE){ m.dragging.disable(); document.getElementById("rmap").insertAdjacentHTML("beforeend",'<button type="button" class="rhint" id="rhint">Tap to pan the map</button>'); document.getElementById("rhint").onclick=()=>setFull(true); }   // v118: the hint is the button
   fs.onclick=()=>setFull(!rbox.classList.contains("rfull")); document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&rbox.classList.contains("rfull")) setFull(false); });
@@ -7081,7 +7088,7 @@ window.SDR_BASE = (function(){
     m.on("zoomend moveend",refresh); refresh(); window.addEventListener("sdr-gl-on",refresh); }
   function add(m, o){ o=o||{}; if(!m||m._sdrBase) return; m._sdrBase=true;
     if(!m.getPane("hill")){ m.createPane("hill").style.zIndex=160; m.getPane("hill").style.pointerEvents="none"; }
-    if(window.SDR_SAFE){ addDetail(m); return; }   // v456 safe mode after a crash: no terrain shading
+    if(window.SDR_SAFE||window.SDR_PHONE){ addDetail(m); return; }   // v459 phones: no terrain shading computed on the phone   // v456 safe mode after a crash: no terrain shading
     m._hill=new Hill({pane:"hill", maxNativeZoom:window.SDR_PHONE?11:13, minZoom:3, className:"sdr-hill", attribution:"Terrain: AWS Terrain Tiles"}).addTo(m);
     m._hill.on("tileunload",e=>{ const t=e.tile; if(t&&t.getContext){ t.width=t.height=0; } });   // v456 give the memory back right away (iOS is slow to)
     addDetail(m); }
@@ -7195,14 +7202,15 @@ window.SDR_CAMS = (function(){
   // mini player
   let id=(window.CHANNEL||{}).youtubeChannelId, vid=(window.CHANNEL||{}).youtubeVideoId; window.addEventListener("sdr-channel",()=>{ id=(window.CHANNEL||{}).youtubeChannelId; vid=(window.CHANNEL||{}).youtubeVideoId; }); let pip=null, closed=false; try{ closed=sessionStorage.getItem("sdr-pip-closed")==="1"; }catch(e){}
   const onLive=()=>{ const t=liveTab(); return t&&t.getAttribute("aria-selected")==="true"; };
-  const show=()=>{ if(!(id||vid)||closed||onLive()||innerWidth>=960){ if(pip) pip.hidden=true; return; }
+  const show=()=>{ const busy=document.body.classList.contains("rfull-on")||document.body.classList.contains("glsheet-on")||[...document.querySelectorAll(".xpm")].some(e=>e.offsetWidth>0); /* v459 a hidden player still streams video: take it down completely while the radar or a map is open, bring it back after */
+    if(!(id||vid)||closed||onLive()||innerWidth>=960||busy){ if(pip){ window.SDR_CRUMB&&SDR_CRUMB("mini player off"); pip.remove(); pip=null; } return; }
     if(!pip){ pip=document.createElement("div"); pip.id="pip"; pip.innerHTML=`<iframe src="${id?`https://www.youtube-nocookie.com/embed/live_stream?channel=${id}&`:`https://www.youtube-nocookie.com/embed/${vid}?`}autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&controls=0" title="SDR Weather Intelligence 24/7" allow="autoplay; encrypted-media; picture-in-picture"></iframe><span class="pipl">LIVE</span><button type="button" class="pipt" aria-label="Watch live"></button><button type="button" class="pipx" aria-label="Close">✕</button>`;
       document.body.appendChild(pip);
       pip.querySelector(".pipt").onclick=()=>{ const t=liveTab(); if(t) t.click(); };
       pip.querySelector(".pipx").onclick=()=>{ closed=true; try{ sessionStorage.setItem("sdr-pip-closed","1"); }catch(e){} pip.remove(); pip=null; }; }
     pip.hidden=false; };
   const tabs=document.querySelector(".tabs"); if(tabs) tabs.addEventListener("click",()=>setTimeout(show,50));
-  window.addEventListener("resize",show); setTimeout(show,800);
+  window.addEventListener("resize",show); setTimeout(show,800); try{ new MutationObserver(()=>show()).observe(document.body,{attributes:true,attributeFilter:["class"]}); }catch(e){}
   // around you hint
   const pa=document.querySelector(".p-area"); if(pa){ try{ if(localStorage.getItem("sdr-ar-tapped")==="1") pa.classList.add("tapped"); }catch(e){}
     pa.addEventListener("click",e=>{ if(!e.target.closest(".leaflet-interactive,.leaflet-tooltip")) return; pa.classList.add("tapped"); try{ localStorage.setItem("sdr-ar-tapped","1"); }catch(x){} }); }
@@ -7322,6 +7330,7 @@ window.SDR_GL=(function(){
   /* v457 phones keep street level, safely: ONE street map at a time, only on the radar, only once you zoom in to street level (10.5+),
      and it's taken down (graphics memory handed back) when you zoom back out. Every other map on a phone uses our own lines + terrain. */
   const phoneMode=window.SDR_PHONE && q.get("gl")!=="1";
+  if(phoneMode) return null;   // v459 emergency: phones never load the WebGL street map until it's proven safe
   let CUR=null; const PH=[]; setInterval(()=>{ PH.forEach(f=>f()); },2500);
   function detach(m){ const l=m._glLayer; m._glLayer=null; m._gl=null; m._sdrGL=false; try{ if(l) m.removeLayer(l); }catch(e){} window.SDR_GL_ON=false; state="idle"; try{ window.dispatchEvent(new Event("sdr-gl-on")); }catch(e){} }
   async function add(m,opt){ if(!m) return;

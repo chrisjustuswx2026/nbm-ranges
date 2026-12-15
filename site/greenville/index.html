@@ -1,4 +1,16 @@
 <!doctype html><html lang="en"><head><script>
+/* v456 the radar can't take the app down:
+   SDR_PHONE: phones and small tablets skip the WebGL street map (the heaviest piece; iOS closes the page when it runs out of graphics memory).
+   SDR_SAFE: if the last visit ended without the app closing normally (a crash), the next 24 hours run lighter: no terrain shading, a shorter loop. */
+(function(){ try{ const mq=window.matchMedia&&matchMedia("(pointer:coarse)").matches; window.SDR_PHONE=!!(mq&&Math.min(screen.width,screen.height)<820);
+  const K="sdr-run", now=Date.now(); let p=null; try{ p=JSON.parse(localStorage.getItem(K)||"null"); }catch(e){}
+  let safe=+(localStorage.getItem("sdr-safe")||0); if(p&&p.clean===false&&now-p.t<15*60000){ safe=now+24*3600e3; try{ localStorage.setItem("sdr-safe",String(safe)); }catch(e){} }
+  if(new URLSearchParams(location.search).get("safe")==="0"){ safe=0; try{ localStorage.removeItem("sdr-safe"); }catch(e){} }
+  window.SDR_SAFE=safe>now;
+  const mark=c=>{ try{ localStorage.setItem(K,JSON.stringify({t:Date.now(),clean:c})); }catch(e){} };
+  mark(false); setInterval(()=>{ if(!document.hidden) mark(false); },20000);
+  document.addEventListener("visibilitychange",()=>mark(document.hidden)); addEventListener("pagehide",()=>mark(true)); }catch(e){} })();
+</script><script>
 /* v397: what's falling at the site right now: "rain", "snow", "mix" or "". The top card's condition decides (it already
    screens out radar specks and rain that isn't reaching the ground); a nearby station reporting it within 8 miles also counts. */
 window.SDR_WETNOW=function(){ try{ const c=String(window._NOWCOND||"");
@@ -2614,7 +2626,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="455";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="458";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3881,7 +3893,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   function buildFrames(){
     const stamp=Math.floor(Date.now()/RADAR.refreshMs);
     // v115: every frame, including the newest, comes from the radar cache (the 1-km MRMS export was coming up blank on the live site)
-    const next = (window._radarLoop?mosaicSteps:["MRMS"]).map(t=> iem(t==="MRMS"?"":t, stamp)).map(l=>{ l.on("tileload", window._noteRadarImg); return l; });
+    const next = (window._radarLoop?mosaicSteps.slice(window.SDR_SAFE?-6:window.SDR_PHONE?-8:0):["MRMS"]).map(t=> iem(t==="MRMS"?"":t, stamp)).map(l=>{ l.on("tileload", window._noteRadarImg); return l; });
     { const gen=(window._rgen=(window._rgen||0)+1), q=next.slice().reverse();   // v430 newest first
       const put=()=>{ if(gen!==window._rgen||!q.length) return; if(window._radarBusy) return setTimeout(put,400); const l=q.shift(); if(mode!=="mosaic") return; l.addTo(m);
         let gone=false; const nx=()=>{ if(gone) return; gone=true; setTimeout(put,120); }; l.once("load",nx); setTimeout(nx,4000); };
@@ -3897,9 +3909,9 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   m.on("zoomend",rblur); setTimeout(rblur,0);
   m.on("movestart zoomstart",()=>{ window._radarBusy=true; }); m.on("moveend zoomend",()=>{ setTimeout(()=>{ window._radarBusy=false; },150); });
   function mosaic(){
-    clear(); buildFrames(); refresh=setInterval(buildFrames, RADAR.refreshMs);
+    clear(); buildFrames(); refresh=setInterval(()=>{ if(!document.hidden) buildFrames(); }, RADAR.refreshMs);
     let i=0; window._radarPaused=false;
-    const step=()=>{ if(window._radarBusy||(!window._radarReady&&layers.length>1)){ if(layers.length){ const L=layers[layers.length-1]; L.setOpacity(.92); } timer=setTimeout(step,250); return; } if(!window._radarPaused){ i=Math.min(i,layers.length-1); layers.forEach((f,j)=>f.setOpacity(j===i?.92:0));
+    const step=()=>{ if(document.hidden){ timer=setTimeout(step,1500); return; } if(window._radarBusy||(!window._radarReady&&layers.length>1)){ if(layers.length){ const L=layers[layers.length-1]; L.setOpacity(.92); } timer=setTimeout(step,250); return; } if(!window._radarPaused){ i=Math.min(i,layers.length-1); layers.forEach((f,j)=>f.setOpacity(j===i?.92:0));
         const mins=(layers.length-1-i)*5; const fb=Math.floor(Date.now()/300000)*300000, tfmt=d=>new Date(d).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()+" "+new Date(d).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}); src.textContent = mins? tfmt(fb-mins*60000) : "NOW · "+tfmt(Date.now()); stamp(mins?fb-mins*60000:Date.now(), mins?"":"LATEST"); }
       const last = i===layers.length-1; if(!window._radarPaused) i=(i+1)%layers.length;
       timer=setTimeout(step, last ? RADAR.holdMs : RADAR.frameMs); };
@@ -4658,6 +4670,30 @@ window.STRIPS = (function(){
 </script>
 
 <script>
+/* v456 EXTENDED HAZARDS (days 8-14): heavy rain, heavy snow, high winds, much colder or warmer than normal, rapid drying / wildfire danger.
+   Issued on weekdays; often nothing is posted. Classified from the layer name and the feature's own text, so a renamed field doesn't break it. */
+window.SDR_HZ=(function(){
+  const NM={rain:"heavy rain",snow:"heavy snow",wind:"high winds",cold:"much colder than normal temperatures",heat:"much warmer than normal temperatures",fire:"fast drying and wildfire danger",other:"hazardous weather"};
+  const SH={rain:"Heavy rain",snow:"Heavy snow",wind:"High winds",cold:"Much colder",heat:"Much warmer",fire:"Wildfire danger",other:"Hazard"};
+  const COL={rain:"#2F9A2D",snow:"#5BA8FF",wind:"#A78BFA",cold:"#2563EB",heat:"#D9480F",fire:"#A87532",other:"#F5B800"};
+  const RK=["","Slight","Moderate","High"];
+  const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function cls(f){ if(f._hz) return f._hz; const p=f.properties||{}, s=((f._ly||"")+" "+Object.values(p).filter(v=>typeof v==="string").join(" ")).toLowerCase();
+    const ty=/snow/.test(s)?"snow":/precip|rain/.test(s)?"rain":/wind/.test(s)?"wind":/wildfire|drought|fire/.test(s)?"fire":/below|cold|freez/.test(s)?"cold":/above|heat|warm|temp/.test(s)?"heat":"other";
+    const r=/\bhigh\b/.test(s)?3:/moderate/.test(s)?2:1;
+    let d=""; const m=s.match(/(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s*[-–]\s*(\d{1,2})\/(\d{1,2})/);
+    if(m){ const a=`${MON[+m[1]-1]} ${+m[2]}`, b=+m[3]===+m[1]?String(+m[4]):`${MON[+m[3]-1]} ${+m[4]}`; d=`${a}–${b}`; }
+    else { const k=Object.keys(p), st=k.find(x=>/start|begin|valid_?st|from/i.test(x)), en=k.find(x=>/end|expir|valid_?en|to_?date/i.test(x));
+      const tm=v=>{ if(v==null||v==="") return null; const t=typeof v==="number"?new Date(v):new Date(String(v).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")); return isNaN(t)?null:t; };
+      const A=st&&tm(p[st]), B=en&&tm(p[en]); if(A&&B){ const a=`${MON[A.getUTCMonth()]} ${A.getUTCDate()}`; d=`${a}–${B.getUTCMonth()===A.getUTCMonth()?B.getUTCDate():MON[B.getUTCMonth()]+" "+B.getUTCDate()}`; } }
+    return (f._hz={ty,r,d}); }
+  const say=f=>{ const h=cls(f); return `${RK[h.r]} risk of ${NM[h.ty]}`; };
+  const svg=f=>{ const h=cls(f); return {fill:COL[h.ty],stroke:COL[h.ty],w:h.r>=2?2:1.5,dash:h.r===1?"4 4":h.r===2?"9 5":null,fo:[0,.22,.38,.55][h.r]}; };
+  const leaf=f=>{ const h=cls(f); return {color:COL[h.ty],weight:h.r>=2?2.5:2,dashArray:h.r===1?"4 6":h.r===2?"10 6":null,fillColor:COL[h.ty],fillOpacity:[0,.2,.35,.5][h.r]}; };
+  const legend=F=>{ const seen=[...new Set((F||[]).map(f=>cls(f).ty))]; return seen.map(t=>`<span><i style="background:${COL[t]}"></i>${SH[t]}</span>`).join("")+'<span style="opacity:.8">Dotted slight · dashed moderate · solid high</span>'; };
+  return {cls,say,svg,leaf,legend,NM,SH,COL,RK}; })();
+</script>
+<script>
 // live map data: SPC GeoJSON, WPC QPF (NWS map service), NHC outlook + cones, MRMS image. Plain fetches (NHC refuses geo+json Accept).
 window.MAPDATA = async function(){
   const get = async u => { const r = await fetch(u); if(!r.ok) throw new Error(u+" "+r.status); return r.json(); };
@@ -4702,6 +4738,11 @@ window.MAPDATA = async function(){
         try{ if(!svcL) svcL=((await get(svc+"?f=json")).layers||[]); const L=svcL.find(l=>new RegExp(`(excessive|ero).*day ?${d}\\b|day ?${d}\\b.*(excessive|ero)`,"i").test(l.name)); if(!L) return null;
           return conv((await get(`${svc}/${L.id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.02&f=geojson`)).features); }catch(e){ return null; } }));
       if(out.ero.every(x=>x==null)) out.ero=null; })(),
+    (async()=>{ /* v456 extended hazards, days 8-14 */ try{ const svc=`${MS}/vector/rest/services/hazards/cpc_weather_hazards/MapServer`;
+        const Ls=((await get(svc+"?f=json")).layers||[]).filter(l=>!(l.subLayerIds&&l.subLayerIds.length)&&!/3.?7|day ?3|day ?4|day ?5|day ?6|day ?7/i.test(l.name)); const F=[];
+        await Promise.all(Ls.map(async l=>{ try{ const j=await get(`${svc}/${l.id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.03&f=geojson`);
+          (j.features||[]).filter(f=>f.geometry).forEach(f=>{ f._ly=l.name; if(window.SDR_HZ) SDR_HZ.cls(f); F.push(f); }); }catch(e){} }));
+        out.hz814=F.sort((a,b)=>((a._hz||{}).r||0)-((b._hz||{}).r||0)); }catch(e){ out.hz814=null; } })(),
     (async()=>{ try{ const Q=(svc,id,off)=>get(`${svc}/${id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3${off?"&maxAllowableOffset="+off:""}&f=geojson`);
         const c6=`${MS}/vector/rest/services/outlooks/cpc_6_10_day_outlk/MapServer`, c8=`${MS}/vector/rest/services/outlooks/cpc_8_14_day_outlk/MapServer`;
         const [a,b,c,d]=await Promise.all([Q(c6,0,0.05),Q(c6,1,0.05),Q(c8,0,0.05),Q(c8,1,0.05)].map(p=>p.catch(()=>null)));
@@ -4847,6 +4888,10 @@ window.MAPROOM = (function(){
         C.push({ id:"cpc"+k, title, sub:"Pattern outlook", line, box:US, opts:{points:[{lo:site.lo,la:site.la,fill:"#F28C28",r:4.5}]}, overlays:[{features:F,style:f=>({fill:X.cpcCol(f,kind),stroke:"none",fo:.85})}],
           view:{ features:F, style:f=>({stroke:false,fillColor:X.cpcCol(f,kind),fillOpacity:.75}), explain:f=>`<b>${X.cpcSay(f,kind)}</b> · ${title.toLowerCase()} · ${dates(f,"")}`,
             legend:kind==="t"?'<span><i style="background:#D9480F"></i>Warmer than normal</span><span><i style="background:#BFBFBF"></i>Near normal</span><span><i style="background:#2563EB"></i>Cooler than normal</span>':'<span><i style="background:#2F9A2D"></i>Wetter than normal</span><span><i style="background:#BFBFBF"></i>Near normal</span><span><i style="background:#A87532"></i>Drier than normal</span>' } }); }); }
+    if(Array.isArray(data.hz814)&&window.SDR_HZ){ const F=data.hz814, Z=SDR_HZ, here=F.filter(inF).sort((a,b)=>Z.cls(b).r-Z.cls(a).r);
+      const one=f=>`${Z.say(f).toLowerCase()}${Z.cls(f).d?" · "+Z.cls(f).d:""}`;
+      C.push({ id:"hz814", title:"HAZARDS · DAYS 8–14", sub:"Extended hazards outlook", line: here.length?`${sName2}: ${here.slice(0,2).map(one).join("; ")}`:F.length?`Nothing flagged at ${sName2} · ${F.length} area${F.length>1?"s":""} elsewhere`:"No hazards posted for days 8–14", flag:!!here.length, box:US, opts:{points:[{lo:site.lo,la:site.la,fill:"#F28C28",r:4.5}]},
+        overlays:[{features:F,style:f=>Z.svg(f)}], view:{ features:F, style:f=>Z.leaf(f), explain:f=>`<b>${Z.say(f)}</b>${Z.cls(f).d?" · "+Z.cls(f).d:""}`, legend:Z.legend(F) } }); }
     if(data.drought){ const F=data.drought; let worst=-1; F.forEach(f=>{ if(inF(f)) worst=Math.max(worst,X.dmOf(f)); });
       const p0=(F[0]&&F[0].properties)||{}, md=p0.MapDate||p0.ValidStart; const upd=md?new Date(typeof md==="number"?md:String(md).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3")).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}):"";
       C.push({ id:"drought", title:"DROUGHT MONITOR", sub:"U.S. Drought Monitor · weekly", line: worst>=0?`${sName2}: D${worst} ${X.DMN[worst].toLowerCase()}${upd?" · map of "+upd:""}`:`No drought at ${sName2}${upd?" · map of "+upd:""}`, flag:worst>=2, box:USB, opts:{points:ptU},
@@ -5826,6 +5871,8 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
       }catch(e){}
       out.push(o); }
     (P.watches||[]).filter(f=>mdNear(f.geometry)).forEach(f=>out.push({k:"w"+(f.id||f.properties.id), v:"on", kind:"watch", ev:f.properties.event, ends:f.properties.ends||f.properties.expires, inside:at(f.geometry,s)}));
+    if(Array.isArray(D.hz814)&&window.SDR_HZ){ const Z=SDR_HZ, hit={}; D.hz814.forEach(f=>{ if(!at(f.geometry,s)) return; const h=Z.cls(f); if(!hit[h.ty]||h.r>hit[h.ty].r) hit[h.ty]=Object.assign({f},h); });
+      ["rain","snow","wind","cold","heat","fire"].forEach(ty=>{ const x=hit[ty]; out.push({k:"hz"+ty, v:x?String(x.r):"none", kind:"hz", ty, r:x?x.r:0, d:x?x.d:"", say:x?Z.say(x.f):""}); }); }
     if(D.cpc){ [["t610","6–10 day","t"],["p610","6–10 day","p"],["t814","8–14 day","t"],["p814","8–14 day","p"]].forEach(([k,lab,kind])=>{ const F=D.cpc[k]; if(!F) return;
       const hit=F.filter(f=>at(f.geometry,s)).sort((a,b)=>(+(b.properties||{}).prob||0)-(+(a.properties||{}).prob||0))[0]; const p=(hit&&hit.properties)||{};
       const c=String(p.cat||"Normal"), pr=+(p.prob||33); const val=(/above|below/i.test(c)&&pr>=40)?`${c}:${Math.round(pr/10)*10}`:"normal";
@@ -6045,7 +6092,17 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
           const F=N.F, mo=new Date().getMonth(); if(tw==="cooler"&&F&&!F.thisFall&&F.fallAvg&&mo>=9&&mo<=11){ const a=new Date(F.sy||new Date().getFullYear(),0,F.fallAvg).toLocaleDateString("en-US",{month:"short",day:"numeric"}); TL.push(["NONE",`FREEZE YET · AVERAGE FIRST ${a.toUpperCase()}`]); if(!why) why=`No freeze yet this fall in ${city}; the first one usually comes around ${a}. A cooler pattern could bring it.`; } } } }catch(e){}
       if(why) L.push(`<b>Why it matters:</b> ${why}`);
       H({kind:"cpc2", t:T[0]?"t"+code(T[0]):null, p:P[0]?"p"+code(P[0]):null, tiles:TL.slice(0,3), why},1); }
-    const local=changed.some(c=>["spc","md","watch","cpc","ero","spc48","alert","blend"].includes(c.kind)&&c.v!=="none"&&c.v!=="normal"&&c.v!=="0"||(c.kind==="trop"&&c.mine)||(c.kind==="spc"||c.kind==="ero")&&c.prev&&c.prev!=="none"&&c.prev!=="0");
+    // v456 extended hazards (days 8-14): an early heads-up, in plain words
+    const hzNew=changed.filter(c=>c.kind==="hz"&&c.v!=="none"&&!(c.prev&&c.prev!=="none"&&+c.prev>=+c.v));
+    if(hzNew.length&&window.SDR_HZ){ const Z=SDR_HZ, A=(all||changed).filter(t=>t.kind==="hz"&&t.v!=="none").sort((a,b)=>b.r-a.r), top=A[0]||hzNew[0], city=String(s||"your area");
+      A.forEach(x=>L.push(`<b>${Z.SH[x.ty]}:</b> ${Z.RK[x.r]} risk${x.d?", "+x.d:""}.`));
+      title=title||`Early heads-up: ${top.say.toLowerCase()}${top.d?", "+top.d:""}`;
+      sub=sub||`About one to two weeks out. Nothing to act on yet, but worth keeping in mind for plans${top.d?" around "+top.d:""}.`;
+      intro=intro||`The extended outlook flags ${A.map(x=>`a ${x.say.toLowerCase()}`).join(" and ")} for ${city}${top.d?" around "+top.d:""}. This far out it's about the odds of a pattern, not the details of any one day.`;
+      outro=outro||vary("hzend",["We'll keep an eye on it and sharpen this as it comes into our 10-day.","The details will fill in on our 10-day as it gets closer.","We'll update you as the timing comes into focus."]);
+      tail=tail||`Watching for ${top.say.toLowerCase()}${top.d?" "+top.d:""}.`;
+      if(cat==="UPDATE") cat="OUTLOOK"; H({kind:"hz"},1.05); }
+    const local=changed.some(c=>["spc","md","watch","cpc","ero","spc48","alert","blend","hz"].includes(c.kind)&&c.v!=="none"&&c.v!=="normal"&&c.v!=="0"||(c.kind==="trop"&&c.mine)||(c.kind==="spc"||c.kind==="ero")&&c.prev&&c.prev!=="none"&&c.prev!=="0");
     return {L,cat,title,hero,sub,dayIdx,tail,intro,outro,local}; }
 
   // our existing forecast numbers for context (no new forecasting)
@@ -6101,6 +6158,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     else if(b.hero.kind==="spc"){ feats=(D.spc&&D.spc[b.hero.d])||[]; style=f=>({fill:(f.properties||{}).fill||SPCC[(f.properties||{}).LABEL]||"#C1E9C1",stroke:"#333",w:1,fo:.75}); cap2="Severe risk"; }
     else if(b.hero.kind==="md"){ feats=((D.priority||{}).mds||[]); style=()=>({fill:"#FF8C1A",stroke:"#FF8C1A",w:2.5,dash:"7 5",fo:.15}); area=[s.lo-4,s.la-2.6,s.lo+4,s.la+2.6]; cap2="Area we're monitoring"; }
     else if(b.hero.kind==="watch"){ feats=((D.priority||{}).watches||[]); style=f=>({fill:f.properties.event==="Tornado Watch"?"#FFFF00":"#DB7093",stroke:"#000",w:1.5,fo:.4}); cap2="Active watches"; }
+    else if(b.hero.kind==="hz"&&Array.isArray(D.hz814)&&window.SDR_HZ){ feats=D.hz814; style=f=>SDR_HZ.svg(f); area=[-125,24,-66,50]; cap2="Extended hazards · days 8–14"; }
     else if(b.hero.kind==="cpc"&&D.cpc&&window.MRX){ const k=b.hero.k.replace("cpc_",""), map={t610:"t610",p610:"p610",t814:"t814",p814:"p814"}; feats=D.cpc[map[k]]||[]; const kind=k[0]; style=f=>({fill:MRX.cpcCol(f,kind),stroke:"none",fo:.85}); area=[-125,24,-66,50]; cap2="Outlook"; }
     if(b.hero.kind==="custom"){ const L2=(b.hero.layers||[]).map(l=>({features:l.features,style:typeof l.style==="function"?l.style:(()=>l.style)}));
       box.innerHTML=MAPROOM.svg(b.hero.area,720,380,L2,{points:[...(b.hero.points||[]),...pt]})+(b.hero.key?`<div class="bkey">${b.hero.key}</div>`:"")+`<span class="bcap">${b.hero.cap||""}</span>`; box.hidden=false; return; }
@@ -6183,7 +6241,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
         try{ const X=window.SDR_PXD?await Promise.race([SDR_PXD(),new Promise(r=>setTimeout(()=>r(null),5000))]):null; if(X){ N.soak=X.soak; N.dry=X.dry; N.F=X.F; N.p30=X.p30; } }catch(e){} }
       // v67 local changes and regional changes become separate briefings
       // v68 one briefing per threat: each regional change on its own, then local threats; the most urgent is written last so it sits on top
-      const gOf=c=>c.kind==="rst"||c.kind==="rspc"?"R:"+c.k:["spc","md","watch","spc48"].includes(c.kind)?"severe":c.kind==="ero"||(c.kind==="alert"&&c.cat==="FLOOD")?"flood":c.kind==="cpc"?"outlook":c.kind==="trop"||(c.kind==="alert"&&c.cat==="TROPICAL")?"trop":c.kind==="alert"?"al:"+c.cat:c.kind==="blend"?({freeze:"al:FREEZE",frost:"al:FREEZE",winter:"al:WINTER",heat:"al:HEAT",wind:"al:WIND"}[c.what]||"bl:"+c.what):"other";
+      const gOf=c=>c.kind==="rst"||c.kind==="rspc"?"R:"+c.k:["spc","md","watch","spc48"].includes(c.kind)?"severe":c.kind==="ero"||(c.kind==="alert"&&c.cat==="FLOOD")?"flood":c.kind==="hz"?"hz":c.kind==="cpc"?"outlook":c.kind==="trop"||(c.kind==="alert"&&c.cat==="TROPICAL")?"trop":c.kind==="alert"?"al:"+c.cat:c.kind==="blend"?({freeze:"al:FREEZE",frost:"al:FREEZE",winter:"al:WINTER",heat:"al:HEAT",wind:"al:WIND"}[c.what]||"bl:"+c.what):"other";
       const RANK=g=>g.startsWith("R:")?0:g==="outlook"?1:g.startsWith("bl:")?2:g.startsWith("al:")?3:g==="trop"?4:g==="flood"?5:g==="severe"?6:1;
       const gm={}; changed.forEach(c=>{ const g=gOf(c); (gm[g]=gm[g]||[]).push(c); });
       if(gm["al:WINTER"]&&gm["al:FREEZE"]){ gm["al:WINTER"]=gm["al:WINTER"].concat(gm["al:FREEZE"].filter(c=>c.kind==="alert")); delete gm["al:FREEZE"]; }
@@ -6195,7 +6253,7 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
             else if(c.kind==="rspc"){ const e=new Date(c.day); e.setHours(23,59,0,0); e.setTime(e.getTime()+8*3600e3); ts.push(+e); }
             else if(c.kind==="ero"||c.kind==="rst"){ const e=new Date(c.day); e.setHours(23,59,0,0); e.setTime(e.getTime()+8*3600e3); ts.push(+e); }
             else if(c.kind==="alert") ts.push(c.ends?+new Date(c.ends):Date.now()+12*3600e3); else if(c.kind==="blend"||c.kind==="spc48") ts.push(Date.now()+2*864e5); else if(c.kind==="trop") ts.push(Date.now()+2*864e5);
-            else if(c.kind==="md") ts.push(Date.now()+3*3600e3); else if(c.kind==="watch") ts.push(c.ends?+new Date(c.ends):Date.now()+6*3600e3);
+            else if(c.kind==="md") ts.push(Date.now()+3*3600e3); else if(c.kind==="hz") ts.push(Date.now()+3*864e5); else if(c.kind==="watch") ts.push(c.ends?+new Date(c.ends):Date.now()+6*3600e3);
             else if(c.kind==="cpc") ts.push(c.end?+new Date(c.end)+864e5:Date.now()+7*864e5); else ts.push(Date.now()+864e5); }); return ts.length?Math.max(...ts):Date.now()+864e5; })();
         // v70 save the map as it was when the briefing was written (opening it later shows that map, not today's)
         if(R.hero&&["spc","rspc","rst","ero"].includes(R.hero.kind)){ try{ const D0=await MAPDATA(), isE=R.hero.kind==="ero"||(R.hero.kind==="rst"&&R.hero.prod==="ero");
@@ -7023,7 +7081,9 @@ window.SDR_BASE = (function(){
     m.on("zoomend moveend",refresh); refresh(); window.addEventListener("sdr-gl-on",refresh); }
   function add(m, o){ o=o||{}; if(!m||m._sdrBase) return; m._sdrBase=true;
     if(!m.getPane("hill")){ m.createPane("hill").style.zIndex=160; m.getPane("hill").style.pointerEvents="none"; }
-    m._hill=new Hill({pane:"hill", maxNativeZoom:13, minZoom:3, className:"sdr-hill", attribution:"Terrain: AWS Terrain Tiles"}).addTo(m);
+    if(window.SDR_SAFE){ addDetail(m); return; }   // v456 safe mode after a crash: no terrain shading
+    m._hill=new Hill({pane:"hill", maxNativeZoom:window.SDR_PHONE?11:13, minZoom:3, className:"sdr-hill", attribution:"Terrain: AWS Terrain Tiles"}).addTo(m);
+    m._hill.on("tileunload",e=>{ const t=e.tile; if(t&&t.getContext){ t.width=t.height=0; } });   // v456 give the memory back right away (iOS is slow to)
     addDetail(m); }
   return { add };
 })();
@@ -7259,15 +7319,28 @@ window.SDR_GL=(function(){
     {id:"smallplace",type:"symbol",source:"omt","source-layer":"place",minzoom:11,filter:["in","class","village","hamlet","suburb","neighbourhood","quarter"],layout:{"text-field":NM,"text-font":["Noto Sans Bold"],"text-size":Z([11,11.5,15,14.5])},paint:TXT}])};
   const load=src=>new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("failed "+src)); document.head.appendChild(s); });
   let state="idle";
-  async function add(m,opt){ if(!m||m._sdrGL) return; m._sdrGL=true; state="loading"; const USE=opt&&opt.over?OVER:Object.assign({},STYLE,{glyphs:OVER.glyphs,layers:STYLE.layers.concat(OVER.layers.filter(l=>l.type==="symbol"))});
+  /* v457 phones keep street level, safely: ONE street map at a time, only on the radar, only once you zoom in to street level (10.5+),
+     and it's taken down (graphics memory handed back) when you zoom back out. Every other map on a phone uses our own lines + terrain. */
+  const phoneMode=window.SDR_PHONE && q.get("gl")!=="1";
+  let CUR=null; const PH=[]; setInterval(()=>{ PH.forEach(f=>f()); },2500);
+  function detach(m){ const l=m._glLayer; m._glLayer=null; m._gl=null; m._sdrGL=false; try{ if(l) m.removeLayer(l); }catch(e){} window.SDR_GL_ON=false; state="idle"; try{ window.dispatchEvent(new Event("sdr-gl-on")); }catch(e){} }
+  async function add(m,opt){ if(!m) return;
+    /* v458 any map on a phone (radar, map room, area maps) gets street level once you zoom in, but ONE at a time:
+       opening street level on another map takes the old one down first, and a map you've closed or scrolled away gives it back. */
+    if(phoneMode){ m._glOpt=opt; if(m._sdrPhoneGL) return; m._sdrPhoneGL=true;
+      const vis=()=>{ const c=m.getContainer(); return !!(c&&c.isConnected&&c.offsetWidth>0&&c.offsetHeight>0&&c.getClientRects().length); };
+      const chk=()=>{ try{ const z=m.getZoom(); if(z>=10.5&&vis()&&!m._sdrGL&&!m._glDead){ if(CUR&&CUR!==m) detach(CUR); CUR=m; attach(m,m._glOpt); } else if((z<10||!vis())&&m._sdrGL&&m._glLayer){ detach(m); if(CUR===m) CUR=null; } }catch(e){} };
+      m.on("zoomend",chk); PH.push(chk); chk(); return; }
+    return attach(m,opt); }
+  async function attach(m,opt){ if(!m||m._sdrGL) return; m._sdrGL=true; state="loading"; const USE=opt&&opt.over?OVER:Object.assign({},STYLE,{glyphs:OVER.glyphs,layers:STYLE.layers.concat(OVER.layers.filter(l=>l.type==="symbol"))});
     try{ if(!window.maplibregl) await load("https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js");
          if(!(window.L&&L.maplibreGL)) await load("https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"); }
     catch(e){ console.warn("vector basemap: scripts did not load, keeping the built-in map", e); m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} state="failed"; return; }
     if(!m.getPane("gl")){ const p=m.createPane("gl"); p.style.zIndex=155; p.style.pointerEvents="none"; p.classList.add("leaflet-gl-pane"); }
     let layer=null, ok=false, dead=false;
-    const giveUp=why=>{ if(ok||dead) return; dead=true; state="failed"; console.warn("vector basemap off:",why); try{ if(layer) m.removeLayer(layer); }catch(e){} m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} };
+    const giveUp=why=>{ if(ok||dead) return; if(layer&&m._glLayer&&m._glLayer!==layer) return; dead=true; state="failed"; console.warn("vector basemap off:",why); try{ if(layer) m.removeLayer(layer); }catch(e){} if(m._glLayer===layer) m._glLayer=null; m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} };
     const t=setTimeout(()=>giveUp("no tiles within 15 s"),15000);
-    try{ layer=L.maplibreGL({style:USE,pane:"gl",interactive:false,attributionControl:false,padding:0.1,pixelRatio:Math.min(window.devicePixelRatio||1,2)}); layer.addTo(m); }
+    try{ layer=L.maplibreGL({style:USE,pane:"gl",interactive:false,attributionControl:false,padding:0.1,pixelRatio:Math.min(window.devicePixelRatio||1,window.SDR_PHONE?1.5:2)}); layer.addTo(m); m._glLayer=layer; }
     catch(e){ giveUp(e); return; }
     const gl=layer.getMaplibreMap&&layer.getMaplibreMap(); if(!gl){ giveUp("no GL map"); return; } m._gl=gl; try{ let _gt=null; gl.on("idle",()=>{ clearTimeout(_gt); _gt=setTimeout(()=>{ try{ m.fire("sdrglplaces"); }catch(e){} },150); }); }catch(e){}
     gl.on("error",e=>{ const er=(e&&e.error)||{}; const st=er.status||0, msg=String(er.message||""); if(/\/fonts\//.test(String(er.url||"")+" "+msg)) return;   /* a missing name font never takes the map down */ if(!ok&&(st>=400||/style|source|tilejson|Failed to fetch|NetworkError/i.test(msg))) giveUp(msg||("http "+st)); });
@@ -8854,9 +8927,28 @@ html.sdr-reading,html.sdr-reading body{overflow:hidden}
 window.SDR_MDHTML=f=>{ const inf=(window._MDINFO||{})[f._num], C=inf&&window.SDR_MDCHIPS2?SDR_MDCHIPS2(inf):[], tf=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   const lk=inf&&inf.prob!=null?(inf.prob>=80?"<b>A watch is likely soon.</b>":inf.prob>=40?"<b>A watch is possible.</b>":"<b>A watch is not expected right now</b>, but these storms can still be strong."):"";
   const T=f._towns||[];
-  return `<div class="mdpop"><b style="color:#FF8C1A;font-size:15px;letter-spacing:.04em">STORMS ORGANIZING</b>${C.length?`<div class="mdch">${C.map(([k,v])=>`<span><em>${k}</em>${v}</span>`).join("")}</div>`:""}${inf&&inf.to?`<div>${inf.from?"From <b>"+tf(inf.from)+"</b> to ":"Through "}<b>${tf(inf.to)}</b></div>`:""}${lk?`<div>${lk}</div>`:""}${T.length?`<div style="color:#A9B6CC">Towns inside: ${T.slice(0,4).join(", ")}${T.length>4?` and ${T.length-4} more`:""}</div>`:""}</div>`; };
+  return `<div class="mdpop"><b style="color:#FF8C1A;font-size:15px;letter-spacing:.04em">STORMS ORGANIZING</b>${C.length?`<div class="mdch">${C.map(([k,v])=>`<span><em>${k}</em>${v}</span>`).join("")}</div>`:""}${inf&&inf.to?`<div>${inf.from?"From <b>"+tf(inf.from)+"</b> to ":"Through "}<b>${tf(inf.to)}</b></div>`:""}${lk?`<div>${lk}</div>`:""}${T.length?`<div style="color:#A9B6CC">Towns inside: ${T.slice(0,4).join(", ")}${T.length>4?` and ${T.length-4} more`:""}</div>`:""}${f._num?`<button type="button" class="mdmore" data-md="${f._num}">Read the full discussion ›</button>`:""}</div>`; };
+/* v456 "More": the full discussion our meteorologists read, cleaned up (no agency names, no codes, no coordinates) */
+window.SDR_MDREAD=async num=>{ try{ const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  let ov=document.getElementById("sdr-reader"); if(!ov){ ov=document.createElement("div"); ov.id="sdr-reader"; document.body.appendChild(ov); ov.addEventListener("click",e=>{ if(e.target===ov||e.target.closest("[data-rx]")){ ov.classList.remove("on"); document.documentElement.classList.remove("sdr-reading"); } }); }
+  const head=`<div class="rdh"><h3>Storms organizing</h3><button data-rx aria-label="Close">CLOSE</button></div>`;
+  ov.innerHTML=`<div class="rd" style="--wc:#FF8C1A">${head}<div class="rdb"><p>Loading the discussion…</p></div></div>`; ov.classList.add("on"); document.documentElement.classList.add("sdr-reading"); ov.scrollTop=0;
+  let o=null; try{ o=window._mdInfo?await window._mdInfo(num):null; }catch(e){} if(!o||!o._T){ try{ const tx=await (await fetch(`https://www.spc.noaa.gov/products/md/md${String(num).padStart(4,"0")}.html`)).text(); o=Object.assign({},o||{},{_T:tx.replace(/<[^>]+>/g," ")}); const pr=o._T.match(/Probability of Watch Issuance\.\.\.\s*(\d+)\s*percent/i); if(pr&&o.prob==null) o.prob=+pr[1]; }catch(e){} } let T=String((o&&o._T)||"").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\r/g,"");
+  const i0=T.search(/Areas affected\.\.\./i); if(i0>=0) T=T.slice(i0);
+  const cut=T.search(/\n\s*\.\.[A-Za-z][^\n]{0,40}\.\.\s*\d{1,2}\/\d{1,2}\/\d{2,4}|\.\.\.Please see|ATTN\.\.\.|LAT\.\.\.LON/i); if(cut>0) T=T.slice(0,cut);
+  const clean=t=>t.replace(/\s+/g," ").replace(/\b(the )?(Storm Prediction Center|National Weather Service|Weather Prediction Center|NWS|SPC|WPC|NOAA)\b/gi,"").replace(/\bWWs?\b/g,"watch").replace(/\bMCDs?\b/g,"discussion").replace(/\s{2,}/g," ").replace(/\s+([.,])/g,"$1").trim();
+  const sec=(re)=>{ const m=T.match(re); return m?clean(m[1]):""; };
+  const area=sec(/Areas affected\.\.\.([\s\S]*?)(?=Concerning\.\.\.|Valid |SUMMARY\.\.\.|$)/i), con=sec(/Concerning\.\.\.([\s\S]*?)(?=Valid |Probability|SUMMARY\.\.\.|$)/i);
+  const sum=sec(/SUMMARY\.\.\.([\s\S]*?)(?=DISCUSSION\.\.\.|$)/i), dis=(T.match(/DISCUSSION\.\.\.([\s\S]*)$/i)||[])[1]||"";
+  const paras=dis.split(/\n\s*\n/).map(clean).filter(p=>p&&!/^\d{4,}/.test(p));
+  const tf=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  const meta=[area?`<p><b>Area:</b> ${esc(area)}</p>`:"", con?`<p><b>About:</b> ${esc(con.replace(/\.{3}/g," · ").replace(/\bSevere potential\b/i,"Severe storms").replace(/watch possible/i,"watch possible").replace(/watch unlikely/i,"watch unlikely"))}</p>`:"", o&&o.to?`<p><b>Time:</b> ${o.from?tf(o.from)+" to ":"through "}${tf(o.to)}</p>`:"", o&&o.prob!=null?`<p><b>Chance of a watch:</b> ${o.prob}%</p>`:""].join("");
+  const body=(sum?`<p><b>Summary:</b> ${esc(sum)}</p>`:"")+paras.map(p=>`<p>${esc(p)}</p>`).join("");
+  ov.innerHTML=`<div class="rd" style="--wc:#FF8C1A">${head}${meta?`<div class="rdl">${meta}</div>`:""}<div class="rdb">${body||"<p>The full text isn't available right now. Try again in a minute.</p>"}</div><p style="margin:14px 0 0;font-size:13px;color:#A9B6CC">Written for meteorologists, so it's technical. The short version is on the map. Ask us in chat if you want it in plain words.</p></div>`;
+}catch(e){} };
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest(".mdmore"); if(!b) return; e.preventDefault(); e.stopPropagation(); window.SDR_MDREAD(b.dataset.md); },true);
 </script>
-<style>.mdpop{display:grid;gap:5px;min-width:230px;max-width:320px;font-size:14px;line-height:1.4;white-space:normal}.mdpop .mdch{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}.mdpop .mdch span{display:inline-flex;gap:5px;align-items:baseline;background:rgba(255,255,255,.08);border-radius:7px;padding:4px 8px;font-weight:700;color:#fff;white-space:nowrap}.mdpop .mdch em{font-style:normal;font-size:10.5px;letter-spacing:.1em;color:#A9B6CC}</style>
+<style>.mdpop .mdmore{justify-self:start;margin-top:4px;background:#FF8C1A;color:#0E1A33;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:800;font-size:14px;cursor:pointer}.mdpop{display:grid;gap:5px;min-width:230px;max-width:320px;font-size:14px;line-height:1.4;white-space:normal}.mdpop .mdch{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}.mdpop .mdch span{display:inline-flex;gap:5px;align-items:baseline;background:rgba(255,255,255,.08);border-radius:7px;padding:4px 8px;font-weight:700;color:#fff;white-space:nowrap}.mdpop .mdch em{font-style:normal;font-size:10.5px;letter-spacing:.1em;color:#A9B6CC}</style>
 <script>
 (function(){
   const SVC="https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/SPC_wx_outlks/MapServer"; let LY=null; const PC={};
@@ -10751,6 +10843,8 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
 #schedhero{border-left:4px solid #60A5FA}#schedhero[data-lv="ok"]{border-left-color:#23A57F}#schedhero[data-lv="warn"]{border-left-color:#F5B800}#schedhero[data-lv="act"]{border-left-color:#E5484D}
 #schedhero .shbrand{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
 #schedhero .shlogo{flex:none;height:30px;width:auto;max-width:76px;object-fit:contain;border-radius:7px;background:#fff;padding:3px 5px}
+body.cjb #schedhero .shlogo{background:none;padding:0;border-radius:0;height:30px;max-width:100px}
+#schedhero .shwm em{white-space:nowrap}   /* v456 the consumer logo is white letters: no white plate behind it, same as the header */
 #schedhero .shwm{display:block;min-width:0}#schedhero .shwm em{display:block;font-style:normal;font-family:var(--display);font-weight:900;letter-spacing:.12em;font-size:15px;line-height:1.1;color:var(--fg)}
 #schedhero .shwm small{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap}
 #schedhero .shwm s.shlive{flex:none;width:7px;height:7px;border-radius:50%;background:#23A57F;box-shadow:0 0 0 0 rgba(35,165,127,.6);animation:shpulse 2s infinite;text-decoration:none}

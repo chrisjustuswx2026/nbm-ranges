@@ -2626,7 +2626,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="457";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="458";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -7403,12 +7403,15 @@ window.SDR_GL=(function(){
   /* v457 phones keep street level, safely: ONE street map at a time, only on the radar, only once you zoom in to street level (10.5+),
      and it's taken down (graphics memory handed back) when you zoom back out. Every other map on a phone uses our own lines + terrain. */
   const phoneMode=window.SDR_PHONE && q.get("gl")!=="1";
+  let CUR=null; const PH=[]; setInterval(()=>{ PH.forEach(f=>f()); },2500);
   function detach(m){ const l=m._glLayer; m._glLayer=null; m._gl=null; m._sdrGL=false; try{ if(l) m.removeLayer(l); }catch(e){} window.SDR_GL_ON=false; state="idle"; try{ window.dispatchEvent(new Event("sdr-gl-on")); }catch(e){} }
   async function add(m,opt){ if(!m) return;
-    if(phoneMode){ if(m!==document._rmap){ m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} return; }
-      if(m._sdrPhoneGL) return; m._sdrPhoneGL=true;
-      const chk=()=>{ try{ const z=m.getZoom(); if(z>=10.5&&!m._sdrGL&&!m._glDead) attach(m,opt); else if(z<10&&m._sdrGL&&m._glLayer) detach(m); }catch(e){} };
-      m.on("zoomend",chk); chk(); return; }
+    /* v458 any map on a phone (radar, map room, area maps) gets street level once you zoom in, but ONE at a time:
+       opening street level on another map takes the old one down first, and a map you've closed or scrolled away gives it back. */
+    if(phoneMode){ m._glOpt=opt; if(m._sdrPhoneGL) return; m._sdrPhoneGL=true;
+      const vis=()=>{ const c=m.getContainer(); return !!(c&&c.isConnected&&c.offsetWidth>0&&c.offsetHeight>0&&c.getClientRects().length); };
+      const chk=()=>{ try{ const z=m.getZoom(); if(z>=10.5&&vis()&&!m._sdrGL&&!m._glDead){ if(CUR&&CUR!==m) detach(CUR); CUR=m; attach(m,m._glOpt); } else if((z<10||!vis())&&m._sdrGL&&m._glLayer){ detach(m); if(CUR===m) CUR=null; } }catch(e){} };
+      m.on("zoomend",chk); PH.push(chk); chk(); return; }
     return attach(m,opt); }
   async function attach(m,opt){ if(!m||m._sdrGL) return; m._sdrGL=true; state="loading"; const USE=opt&&opt.over?OVER:Object.assign({},STYLE,{glyphs:OVER.glyphs,layers:STYLE.layers.concat(OVER.layers.filter(l=>l.type==="symbol"))});
     try{ if(!window.maplibregl) await load("https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js");

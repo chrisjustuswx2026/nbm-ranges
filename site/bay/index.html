@@ -2626,7 +2626,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="456";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="457";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -7297,7 +7297,6 @@ window.SDR_GL=(function(){
   const q=new URLSearchParams(location.search); if(q.get("gl")==="0") return null;
   const webgl=()=>{ try{ const c=document.createElement("canvas"); return !!(c.getContext("webgl2")||c.getContext("webgl")); }catch(e){ return false; } };
   if(!webgl() && q.get("gl")!=="1") return null;
-  if(window.SDR_PHONE && q.get("gl")!=="1") return null;   // v456 phones: no WebGL street map (iOS closes the page when graphics memory runs out); our own lines + terrain instead
   const OFM="https://tiles.openfreemap.org";
   const Z=(a)=>["interpolate",["linear"],["zoom"]].concat(a);
   const STYLE={version:8,name:"SDR gray",sources:{omt:{type:"vector",url:OFM+"/planet"}},layers:[
@@ -7320,15 +7319,25 @@ window.SDR_GL=(function(){
     {id:"smallplace",type:"symbol",source:"omt","source-layer":"place",minzoom:11,filter:["in","class","village","hamlet","suburb","neighbourhood","quarter"],layout:{"text-field":NM,"text-font":["Noto Sans Bold"],"text-size":Z([11,11.5,15,14.5])},paint:TXT}])};
   const load=src=>new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("failed "+src)); document.head.appendChild(s); });
   let state="idle";
-  async function add(m,opt){ if(!m||m._sdrGL) return; m._sdrGL=true; state="loading"; const USE=opt&&opt.over?OVER:Object.assign({},STYLE,{glyphs:OVER.glyphs,layers:STYLE.layers.concat(OVER.layers.filter(l=>l.type==="symbol"))});
+  /* v457 phones keep street level, safely: ONE street map at a time, only on the radar, only once you zoom in to street level (10.5+),
+     and it's taken down (graphics memory handed back) when you zoom back out. Every other map on a phone uses our own lines + terrain. */
+  const phoneMode=window.SDR_PHONE && q.get("gl")!=="1";
+  function detach(m){ const l=m._glLayer; m._glLayer=null; m._gl=null; m._sdrGL=false; try{ if(l) m.removeLayer(l); }catch(e){} window.SDR_GL_ON=false; state="idle"; try{ window.dispatchEvent(new Event("sdr-gl-on")); }catch(e){} }
+  async function add(m,opt){ if(!m) return;
+    if(phoneMode){ if(m!==document._rmap){ m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} return; }
+      if(m._sdrPhoneGL) return; m._sdrPhoneGL=true;
+      const chk=()=>{ try{ const z=m.getZoom(); if(z>=10.5&&!m._sdrGL&&!m._glDead) attach(m,opt); else if(z<10&&m._sdrGL&&m._glLayer) detach(m); }catch(e){} };
+      m.on("zoomend",chk); chk(); return; }
+    return attach(m,opt); }
+  async function attach(m,opt){ if(!m||m._sdrGL) return; m._sdrGL=true; state="loading"; const USE=opt&&opt.over?OVER:Object.assign({},STYLE,{glyphs:OVER.glyphs,layers:STYLE.layers.concat(OVER.layers.filter(l=>l.type==="symbol"))});
     try{ if(!window.maplibregl) await load("https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js");
          if(!(window.L&&L.maplibreGL)) await load("https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"); }
     catch(e){ console.warn("vector basemap: scripts did not load, keeping the built-in map", e); m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} state="failed"; return; }
     if(!m.getPane("gl")){ const p=m.createPane("gl"); p.style.zIndex=155; p.style.pointerEvents="none"; p.classList.add("leaflet-gl-pane"); }
     let layer=null, ok=false, dead=false;
-    const giveUp=why=>{ if(ok||dead) return; dead=true; state="failed"; console.warn("vector basemap off:",why); try{ if(layer) m.removeLayer(layer); }catch(e){} m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} };
+    const giveUp=why=>{ if(ok||dead) return; if(layer&&m._glLayer&&m._glLayer!==layer) return; dead=true; state="failed"; console.warn("vector basemap off:",why); try{ if(layer) m.removeLayer(layer); }catch(e){} if(m._glLayer===layer) m._glLayer=null; m._sdrGL=false; m._glDead=true; try{ if(m.getMaxZoom()>13) m.setMaxZoom(13); }catch(e){} };
     const t=setTimeout(()=>giveUp("no tiles within 15 s"),15000);
-    try{ layer=L.maplibreGL({style:USE,pane:"gl",interactive:false,attributionControl:false,padding:0.1,pixelRatio:Math.min(window.devicePixelRatio||1,2)}); layer.addTo(m); }
+    try{ layer=L.maplibreGL({style:USE,pane:"gl",interactive:false,attributionControl:false,padding:0.1,pixelRatio:Math.min(window.devicePixelRatio||1,window.SDR_PHONE?1.5:2)}); layer.addTo(m); m._glLayer=layer; }
     catch(e){ giveUp(e); return; }
     const gl=layer.getMaplibreMap&&layer.getMaplibreMap(); if(!gl){ giveUp("no GL map"); return; } m._gl=gl; try{ let _gt=null; gl.on("idle",()=>{ clearTimeout(_gt); _gt=setTimeout(()=>{ try{ m.fire("sdrglplaces"); }catch(e){} },150); }); }catch(e){}
     gl.on("error",e=>{ const er=(e&&e.error)||{}; const st=er.status||0, msg=String(er.message||""); if(/\/fonts\//.test(String(er.url||"")+" "+msg)) return;   /* a missing name font never takes the map down */ if(!ok&&(st>=400||/style|source|tilejson|Failed to fetch|NetworkError/i.test(msg))) giveUp(msg||("http "+st)); });

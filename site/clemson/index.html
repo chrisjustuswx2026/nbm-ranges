@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="461";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="462";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -4774,7 +4774,7 @@ window.MAPDATA = async function(){
         await Promise.all(Ls.map(async l=>{ try{ const j=await get(`${svc}/${l.id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3&maxAllowableOffset=0.03&f=geojson`);
           (j.features||[]).filter(f=>f.geometry).forEach(f=>{ f._ly=l.name; if(window.SDR_HZ) SDR_HZ.cls(f); F.push(f); }); }catch(e){} }));
         out.hz814=F.sort((a,b)=>((a._hz||{}).r||0)-((b._hz||{}).r||0)); }catch(e){ out.hz814=null; } })(),
-    (async()=>{ try{ const Q=(svc,id,off)=>get(`${svc}/${id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3${off?"&maxAllowableOffset="+off:""}&f=geojson`);
+    (async()=>{ try{ const Q=async(svc,id,off)=>{ const u=`${svc}/${id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=3${off?"&maxAllowableOffset="+off:""}&f=geojson`; for(let i=0;;i++){ try{ const j=await get(u); if(j&&Array.isArray(j.features)) return j; throw new Error("no features"); }catch(e){ if(i>=2) throw e; await new Promise(r=>setTimeout(r,i?4000:1500)); } } }; /* v462: retry each outlook map twice (one failed request used to drop a card) */
         const c6=`${MS}/vector/rest/services/outlooks/cpc_6_10_day_outlk/MapServer`, c8=`${MS}/vector/rest/services/outlooks/cpc_8_14_day_outlk/MapServer`;
         const [a,b,c,d]=await Promise.all([Q(c6,0,0.05),Q(c6,1,0.05),Q(c8,0,0.05),Q(c8,1,0.05)].map(p=>p.catch(()=>null)));
         out.cpc={t610:a&&a.features,p610:b&&b.features,t814:c&&c.features,p814:d&&d.features}; }catch(e){ out.cpc=null; } })(),

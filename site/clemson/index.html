@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="464";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="465";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3607,6 +3607,15 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     }
     return best;
   }
+  /* v465 river flood warnings (the river-gauge kind, not flash floods or heavy-rain flood warnings) stop raising HEADS UP from a distance once they've run a while:
+     within 10 miles of the site, or major flooding: always. Moderate: the first 48 hours. Minor: the first 12 hours. A rise to a higher flood level restarts the clock.
+     The site's own warnings are unchanged. Returns true when this warning should NOT raise HEADS UP at this distance. */
+  window.SDR_RIVQ=(a,d)=>{ try{ const P=a&&a.properties||{}; if(P.event!=="Flood Warning") return false; const m=((P.parameters&&P.parameters.VTEC)||[]).join(" ").match(/\/O\.(\w+)\.(\w{4})\.FL\.W\.(\d{4})\./); if(!m) return false;
+    if(!(d>10)) return false; const tx=String(P.description||"")+" "+String(P.headline||""), lv=/\bmajor flooding (is|was)? ?(forecast|occurring|expected|ongoing)/i.test(tx)?3:/\bmoderate flooding (is|was)? ?(forecast|occurring|expected|ongoing)/i.test(tx)?2:1; if(lv>=3) return false;
+    let first=Math.min(...[P.sent,...(P.references||[]).map(r=>r&&r.sent)].map(t=>+new Date(t)).filter(x=>isFinite(x)&&x>0)); if(!isFinite(first)) return false;
+    const k=m[2]+"."+m[3]; let st=first; try{ const S=JSON.parse(localStorage.getItem("sdr-riv")||"{}"), o=S[k]; if(o&&o.t<first) first=o.t; st=first; if(o&&o.up) st=Math.max(st,o.up);
+      const up=o&&lv>(o.lv||1)?Date.now():(o&&o.up||0); if(up) st=Math.max(first,up); S[k]={t:first,lv:Math.max(lv,(o&&o.lv)||1),up,seen:Date.now()}; Object.keys(S).forEach(x=>{ if(Date.now()-(S[x].seen||0)>30*864e5) delete S[x]; }); localStorage.setItem("sdr-riv",JSON.stringify(S)); }catch(e){}
+    return (Date.now()-st)/36e5 > (lv>=2?48:12); }catch(e){ return false; } };
   const isWarn = a => { const e=String(a.properties.event||""); return /Emergency$/.test(e) || (/Warning$/.test(e) && e!=="Storm Warning" && !/Freeze|Frost|Gale|Small Craft|Hazardous Seas|Heavy Freezing Spray|Brisk Wind|Low Water|Special Marine|Lake Wind|Hurricane Force Wind/.test(e)); };   // v149: avalanche, winter storm, ice storm, flood, wind, heat, cold … all warnings
   const isWatch = a => /Watch|Advisory|Special Weather Statement/.test(a.properties.event);   // routine Statements (rip current, coastal flood, hydrologic) stay in the list/crawl only
   const covers = a => (a.properties.affectedZones||[]).length>0; // point query already filtered to the site
@@ -3701,7 +3710,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const _fut=a=>{ if(window.SDR_SF&&a&&a.properties&&SDR_SF(a.properties.event)) return false; const o=a&&a.properties&&(a.properties.onset||a.properties.effective); return !!o&&+new Date(o)>Date.now()+6*3600e3; }, _ud=d=>{ d=new Date(d); const n=Math.round((new Date(+d).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5); return hhmm(d)+(n<=0?"":n===1?" tomorrow":" "+d.toLocaleDateString("en-US",{weekday:"long"})); };
     const _wr=ev=>{ const L=["Tornado Warning","Extreme Wind Warning","Flash Flood Warning","Severe Thunderstorm Warning","Hurricane Warning","Storm Surge Warning","Ice Storm Warning","Blizzard Warning","Winter Storm Warning","High Wind Warning","Flood Warning","Excessive Heat Warning","Extreme Heat Warning"]; const i=L.indexOf(ev); return i<0?L.length:i; };
     const warn = mine.filter(a=>isWarn(a)&&!_fut(a)).sort((a,b)=>_wr(a.properties.event)-_wr(b.properties.event))[0]||mine.find(a=>a.properties.event==="Tornado Watch"&&!_fut(a)), watch = mine.find(a=>isWatch(a)&&!_fut(a)), later = mine.find(a=>isWarn(a)&&_fut(a))||mine.find(a=>isWatch(a)&&_fut(a)&&a.properties.event!=="Special Weather Statement");
-    const near = nearestWarning(seAlerts.features.filter(isWarn));
+    const _rq=a=>!!(window.SDR_RIVQ&&SDR_RIVQ(a,(nearestWarning([a])||{}).d)), near = nearestWarning(seAlerts.features.filter(a=>isWarn(a)&&!_rq(a))), nearRiv = nearestWarning(seAlerts.features.filter(a=>isWarn(a)&&_rq(a)));   /* v465 */
     const summer = RULES.summerMonths.includes(now.getMonth()+1);
     const laPct = summer ? RULES.headsUpPrecipPctSummer : RULES.headsUpPrecipPct;
     const soon = hp.slice(0,RULES.nowWindowH).find(h=>(h.probabilityOfPrecipitation.value||0)>=RULES.nowPct);
@@ -3719,7 +3728,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       ni = ico((soon||nextWet||{}).shortForecast||"storm"); nh = soon ? `${soon.shortForecast} ~${hhmm(new Date(soon.startTime))}` : "Watching the next 3 hours"; np = nextWet ? `${nextWet.shortForecast}, ${nextWet.probabilityOfPrecipitation.value}% at ${hhmm(new Date(nextWet.startTime))}.` : "We'll update you before anything gets inside 30 miles.";
     } else {
       key="clear";
-      { const RN=window.RADAR_NEAR; why = RN&&!RN.none&&!RN.light ? `${cap(RN.kind)} ${Math.round(RN.d)} miles to your ${RN.dir}.` : near ? `Nearest warning ${near.d.toFixed(0)} miles away. Nothing here.name}.` : `No watches or warnings nearby.name}.`; }
+      { const RN=window.RADAR_NEAR; why = RN&&!RN.none&&!RN.light ? `${cap(RN.kind)} ${Math.round(RN.d)} miles to your ${RN.dir}.` : nearRiv&&nearRiv.d<=SITE.watchMi&&(!near||nearRiv.d<=near.d) ? `${nearRiv.a.properties.event} ${nearRiv.d.toFixed(0)} miles away (${(nearRiv.a.properties.areaDesc||"").split(";")[0]}): river flooding, nothing here.` : near ? `Nearest warning ${near.d.toFixed(0)} miles away. Nothing here.name}.` : `No watches or warnings nearby.name}.`; }
       if(nextWet){ ni = ico(nextWet.shortForecast); nh = `${nextWet.shortForecast} ~${hhmm(new Date(nextWet.startTime))}`; np = `${nextWet.probabilityOfPrecipitation.value}% chance. Quiet until then.`; }
       else { const d2 = days.find(x=>x.pp>=40); ni = d2 ? d2.ico : "sun"; nh = d2 ? `${d2.d==="TONIGHT"?"Tonight":d2.d}: ${d2.pp}% rain` : "Quiet through the week"; np = d2 ? "Dry until then." : "Nothing on the 7-day worth planning around."; }
     }

@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="465";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="466";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3865,7 +3865,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   // free a tile's canvas as soon as the map drops it (pan, zoom, old frames): iOS Safari caps total canvas memory and is slow to give it back
   CleanTiles.addInitHook(function(){ this.on("tileunload tileabort",e=>{ const t=e.tile; if(t&&t.getContext){ t.width=t.height=0; } }); });
   const iem = (t, stamp) => new CleanTiles(`${IEM}nexrad-n0q-900913${t?"-"+t:""}/{z}/{x}/{y}.png?_=${stamp}`,{opacity:0,className:"rlayer",maxNativeZoom:capZ,updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1});
-  let layers=[], timer=null, mode="mosaic", refresh=null, inflight=null;   // inflight: a new frame set that is still loading
+  let layers=[], timer=null, mode="mosaic", refresh=null, inflight=null; window._rlay=()=>({layers,mode,RADAR,stamp,src});   // inflight: a new frame set that is still loading
   window._radarLoop=false; try{ localStorage.removeItem("sdr-radar-loop"); }catch(e){}
   // on-map time stamp: day + time, big, on every mode
   const stampEl=document.createElement("div"); stampEl.className="rstamp"; document.getElementById("rmap").appendChild(stampEl);
@@ -14151,5 +14151,123 @@ window.SDR_ALERTMAP=async function(id,ev,s,city){ let el=null; for(let i=0;i<60&
     const ends=A.map(a=>(a.properties||{}).ends||(a.properties||{}).expires).filter(Boolean).sort().pop(), until=ends?"Until "+new Date(ends).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00",""):"In effect";
     el.innerHTML=SDR_BMAP(bx,Wd,Ht,[{features:F,style:()=>({fill:C[0],stroke:C[1],w:2.5,fo:.38})}],{points:T.concat([{lo:+s.lo,la:+s.la,fill:"#F28C28",r:6,label:String(city||"YOU").toUpperCase()}]),title:ev.toUpperCase(),sub:until,gap:8})+`<div class="bslg"><span><i style="background:${C[0]}"></i>Area under the ${ev.toLowerCase()}</span></div>`;
   }catch(e){ gone(); } };
+</script>
+<style id="rtl466">
+/* v466 full-screen radar: the map fills the screen; the tools float on it */
+html body.rfull-on{overflow:hidden!important}
+html body .radar.rfull{background:#05080F!important;overflow:hidden!important;height:100dvh!important}
+html body .radar.rfull>.map{position:absolute!important;inset:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;border:0!important}
+html body .radar.rfull #rmap{height:100%!important;max-height:none!important;min-height:0!important}
+html body .radar.rfull>.foot,html body .radar.rfull>.rtools,html body .radar.rfull .rctl,html body .radar.rfull .rhint,html body .radar.rfull .rstamp{display:none!important}
+html body .radar.rfull>.ph{position:absolute!important;top:0;left:0;right:0;z-index:1001;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 22px!important;background:linear-gradient(rgba(4,8,16,.62),rgba(4,8,16,0))!important;border:0!important;pointer-events:none;grid-template-columns:none!important}
+html body .radar.rfull>.ph>*{pointer-events:auto}
+html body .radar.rfull>.ph .rtitle,html body .radar.rfull>.ph .rbrand,html body .radar.rfull>.ph .rfs,html body .radar.rfull>.ph .live{display:none!important}
+html body .radar.rfull>.ph #rmode{order:1;flex:1 1 auto!important;width:auto!important;margin:0!important;display:flex!important;gap:2px;padding:3px!important;border-radius:999px!important;border:1px solid rgba(255,255,255,.12)!important;background:rgba(8,16,32,.74)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);overflow-x:auto;scrollbar-width:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+html body .radar.rfull>.ph #rmode::-webkit-scrollbar{display:none}
+html body .radar.rfull>.ph #rmode button{flex:1 0 auto;border:0!important;border-radius:999px!important;padding:8px 7px!important;font-size:10.5px!important;letter-spacing:.05em!important;color:rgba(255,255,255,.7)!important;background:transparent!important;white-space:nowrap}
+html body .radar.rfull>.ph #rmode button[aria-pressed="true"]{background:#fff!important;color:#0A1428!important}
+html body .radar.rfull>.ph .rclose{order:2;flex:0 0 40px;width:40px;height:40px;padding:0!important;margin:0!important;border-radius:999px!important;display:grid!important;place-items:center;font-size:0!important;background:rgba(8,16,32,.74)!important;color:#fff!important;border:1px solid rgba(255,255,255,.16)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+html body .radar.rfull>.ph .rclose>*{display:none!important}
+html body .radar.rfull>.ph .rclose::after{content:none!important}
+html body .radar.rfull>.ph .rclose::before{content:"";width:14px;height:14px;background:linear-gradient(45deg,transparent 43%,#fff 43%,#fff 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,#fff 43%,#fff 57%,transparent 57%)}
+html body .radar.rfull .rplq{top:calc(64px + env(safe-area-inset-top,0px))!important;left:10px!important;transform:none!important}
+html body .radar.rfull .leaflet-top.leaflet-right .leaflet-control{margin-top:calc(64px + env(safe-area-inset-top,0px))!important}
+html body .radar.rfull .rbell{top:calc(150px + env(safe-area-inset-top,0px))!important}
+html body .radar.rfull .leaflet-bottom{bottom:calc(var(--rtlh,96px) + 6px)!important}
+html body .radar.rfull .rlayer{transition:opacity .18s linear}
+.rtl,.rlyr,.rsheet{display:none}
+html body .radar.rfull .rtl{display:block;position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:1002;padding:8px 10px 10px;border-radius:18px;background:rgba(8,16,32,.8);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+.rtl-msg{font-size:12.5px;line-height:1.3;color:#DCE4F2;padding:0 4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtl-msg:empty{display:none}
+.rtl-row{display:flex;align-items:center;gap:10px}
+.rtl-play{flex:0 0 44px;width:44px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A1428;display:grid;place-items:center;cursor:pointer}
+.rtl-play[hidden]{display:none}
+.rtl-track{position:relative;flex:1 1 auto;height:44px;cursor:pointer}
+.rtl-bar{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:rgba(255,255,255,.18)}
+.rtl-fill{position:absolute;left:0;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:#7FB2FF}
+.rtl-fut{position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:repeating-linear-gradient(90deg,rgba(242,140,40,.75) 0 6px,rgba(242,140,40,.25) 6px 9px)}
+.rtl-tick{position:absolute;top:50%;width:2px;height:10px;margin:-5px 0 0 -1px;border-radius:2px;background:rgba(255,255,255,.45)}
+.rtl-nowm{position:absolute;top:6px;bottom:6px;width:2px;margin-left:-1px;background:#fff;border-radius:2px}
+.rtl-nowm::after{content:"NOW";position:absolute;top:-4px;left:4px;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff}
+.rtl-knob{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:left .15s linear}
+.rtl-fill{transition:width .15s linear}
+.rtl.drag .rtl-knob,.rtl.drag .rtl-fill{transition:none}
+.rtl-time{flex:0 0 auto;min-width:78px;text-align:right;line-height:1.15}
+.rtl-time b{display:block;font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.02em}
+.rtl-time small{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;color:#A9B6CC}
+.rtl-time small{background:none!important;border:0!important;padding:0!important}.rtl-time small.rtl-n{color:#4ADE80}.rtl-time small.rtl-f{color:#F28C28}
+.rtl-spd{flex:0 0 auto;height:30px;min-width:38px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer}
+.rtl-spd[hidden]{display:none}
+html body .radar.rfull .rlyr{display:grid;place-items:center;position:absolute;right:10px;z-index:1001;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(8,16,32,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+html body .radar.rfull.rsheet-on .rlyr{background:#fff;color:#0A1428}
+html body .radar.rfull.rsheet-on .rsheet{display:block;position:absolute;left:8px;right:8px;bottom:calc(var(--rtlh,96px) + 16px);z-index:1002;max-height:calc(100dvh - var(--rtlh,96px) - 300px);overflow:auto;padding:12px;border-radius:18px;background:rgba(8,16,32,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#fff}
+.rsheet .rsh-x{float:right;border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:11px;letter-spacing:.08em;cursor:pointer}
+.rsheet .rsh-k{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:#A9B6CC;margin:2px 2px 6px}
+.rsheet .rsh-cr{font-size:10.5px;color:#7D8AA3;margin:10px 2px 0}
+.rsheet .rzv{display:flex!important;width:100%;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.07);border:0!important;margin:0 0 12px!important}
+.rsheet .rzv button{flex:1 1 0;border:0!important;border-radius:9px!important;padding:8px 4px!important;font-size:11.5px!important;letter-spacing:.06em;color:rgba(255,255,255,.7)!important;background:transparent!important}
+.rsheet .rzv button[aria-pressed="true"]{background:#fff!important;color:#0A1428!important}
+.rsheet .rtools{display:flex!important;flex-direction:column;align-items:stretch;gap:8px;border:0!important;padding:0!important;background:none!important;position:static!important}
+.rsheet .rtools .ovbar{flex:0 0 auto!important;border:0!important;padding:0!important;flex-wrap:wrap!important;white-space:normal!important}
+@media (min-width:760px){
+  html body .radar.rfull .rtl{left:50%;right:auto;width:min(760px,calc(100% - 32px));transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  html body .radar.rfull.rsheet-on .rsheet{left:auto;right:60px;width:380px;bottom:auto;top:calc(64px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 200px)}
+  html body .radar.rfull>.ph{padding-left:16px!important;padding-right:16px!important}
+  html body .radar.rfull>.ph #rmode{flex:0 1 auto!important;margin-right:auto!important}
+}
+</style>
+<script>
+/* v466 full-screen radar controls. Reads the radar block's frames through window._rlay(); a frame's time is its own
+   (wxTime from the licensed feed, _t from rain/snow) or, for the free mosaic, 5 minutes per step back from now.
+   Future radar: frames whose time is after now are drawn on the timeline past the NOW mark (orange, dashed) and
+   labelled "+N HR", so a forecast frame set can be appended to the same layers list when it is ready. */
+(function(){ const IC={play:'<svg viewBox="0 0 16 16" width="18" height="18"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/></svg>',pause:'<svg viewBox="0 0 16 16" width="18" height="18"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/></svg>',lyr:'<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 3 2.5 7 10 11l7.5-4z"/><path d="M2.5 10.5 10 14.5l7.5-4"/><path d="M2.5 14 10 18l7.5-4"/></svg>'};
+  const SP=[[420,"1×"],[230,"2×"],[700,"½×"]];
+  const go=()=>{ const rb=document.querySelector(".radar"); if(!window._rlay||!rb||!document.getElementById("rmode")||!document.getElementById("rclose")){ setTimeout(go,800); return; } try{ init(rb); }catch(e){ window.SDR_CRUMB&&SDR_CRUMB("rtl init "+e.message); } };
+  setTimeout(go,1000);
+  function init(rb){
+    const tl=document.createElement("div"); tl.className="rtl"; tl.innerHTML='<div class="rtl-msg"></div><div class="rtl-row"><button type="button" class="rtl-play" aria-label="Play"></button><div class="rtl-track" role="slider" aria-label="Radar time"><div class="rtl-bar"></div><div class="rtl-fill"></div><div class="rtl-fut"></div><div class="rtl-ticks"></div><div class="rtl-nowm" hidden></div><div class="rtl-knob"></div></div><div class="rtl-time"><b>--</b><small></small></div><button type="button" class="rtl-spd" title="Loop speed">1×</button></div>';
+    const sh=document.createElement("div"); sh.className="rsheet"; sh.innerHTML='<button type="button" class="rsh-x">DONE</button><div class="rsh-k">VIEW</div><div class="rsh-v"></div><div class="rsh-k">ALERTS &amp; MAP</div><div class="rsh-t"></div><div class="rsh-cr">Map © OpenStreetMap contributors · OpenFreeMap · Radar: NEXRAD</div>';
+    const ly=document.createElement("button"); ly.type="button"; ly.className="rlyr"; ly.title="View, alerts and map"; ly.setAttribute("aria-label","View, alerts and map"); ly.innerHTML=IC.lyr;
+    rb.appendChild(sh); rb.appendChild(tl); rb.appendChild(ly);
+    ["click","dblclick","pointerdown","mousedown","touchstart","wheel"].forEach(ev=>[tl,sh,ly].forEach(el=>el.addEventListener(ev,e=>e.stopPropagation())));
+    ly.onclick=()=>rb.classList.toggle("rsheet-on"); sh.querySelector(".rsh-x").onclick=()=>rb.classList.remove("rsheet-on"); { const mp=document.getElementById("rmap"); if(mp) mp.addEventListener("pointerdown",()=>rb.classList.remove("rsheet-on")); }
+    const $=s=>tl.querySelector(s), play=$(".rtl-play"), tr=$(".rtl-track"), fill=$(".rtl-fill"), fut=$(".rtl-fut"), ticks=$(".rtl-ticks"), nowm=$(".rtl-nowm"), knob=$(".rtl-knob"), tb=$(".rtl-time b"), ts=$(".rtl-time small"), spd=$(".rtl-spd"), msg=$(".rtl-msg");
+    const LOOPS=k=>k==="mosaic"||k==="ptype";
+    const parked=[]; const park=(el,to)=>{ if(!el||el.parentNode===to) return; const mk=document.createComment("rtl"); el.parentNode.insertBefore(mk,el); parked.push([el,mk]); to.appendChild(el); };
+    const unpark=()=>{ while(parked.length){ const [el,mk]=parked.pop(); if(mk.parentNode) mk.replaceWith(el); } rb.classList.remove("rsheet-on"); };
+    const frames=()=>{ const R=window._rlay(); const ls=(R.layers||[]).filter(l=>l&&l._map); const n=ls.length, fb=Math.floor(Date.now()/300000)*300000;
+      const t=ls.map((l,j)=>+(l.wxTime||l._t||0)||(j===n-1?Date.now():fb-(n-1-j)*300000)); let cur=ls.findIndex(l=>((l.options||{}).opacity||0)>.5); if(cur<0) cur=n-1; return {R,ls,t,cur}; };
+    const hm=d=>new Date(d).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}), dy=d=>new Date(d).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase();
+    const rel=(t,last)=>{ const m=Math.round((t-Date.now())/60000); if(last&&m<=1&&m>-15) return ["NOW","rtl-n"]; if(m>1){ const h=m/60; return [h>=1?"+"+(Math.round(h*10)/10)+" HR":"+"+m+" MIN","rtl-f"]; } const a=-m; return [a<60?a+" MIN AGO":(Math.round(a/6)/10)+" HR AGO",""]; };
+    let drag=false, nTicks=-1, wasFull=false;
+    const show=(F,j)=>{ const {R,ls,t}=F; if(!ls[j]) return; const op=R.mode==="ptype"?.9:.92; ls.forEach((l,k)=>{ try{ l.setOpacity(k===j?op:0); }catch(e){} }); try{ R.stamp(t[j], j===ls.length-1?"LATEST":""); }catch(e){} try{ R.src.textContent=(j===ls.length-1?"NOW · ":"")+dy(t[j])+" "+hm(t[j]); }catch(e){} };
+    const paint=()=>{ const full=rb.classList.contains("rfull");
+      if(full!==wasFull){ wasFull=full; if(full){ park(rb.querySelector(".rzv"),sh.querySelector(".rsh-v")); setTimeout(()=>{ try{ const v=rb.querySelector('.rzv button[aria-pressed="true"]'); if(window.RADAR_VIEW) RADAR_VIEW(v?v.dataset.v:"site"); }catch(e){} },180); } else { unpark(); if(window._radarLoop) window._radarPaused=false; } }
+      if(!full) return;
+      { const rt=rb.querySelector(".rtools"); if(rt&&rt.parentNode!==sh.querySelector(".rsh-t")) park(rt,sh.querySelector(".rsh-t")); }
+      const F=frames(), {R,ls,t}=F, n=ls.length, loop=!!window._radarLoop&&LOOPS(R.mode), cur=F.cur;
+      msg.textContent=((document.getElementById("rd-line")||{}).textContent||"").trim();
+      play.hidden=!LOOPS(R.mode); const playing=loop&&n>1&&!window._radarPaused; play.innerHTML=playing?IC.pause:IC.play; play.setAttribute("aria-label",playing?"Pause":"Play the loop");
+      spd.hidden=!loop; const sp=SP.find(s=>s[0]===R.RADAR.frameMs)||SP[0]; spd.textContent=sp[1];
+      const W=tr.clientWidth||1, a=n?Math.min(...t):Date.now(), now=Date.now(), b=Math.max(n?Math.max(...t):now,now), span=Math.max(b-a,1), x=v=>Math.max(0,Math.min(W,(v-a)/span*W));
+      if(n>1){ if(nTicks!==n||tr._a!==a||tr._w!==W){ nTicks=n; tr._a=a; tr._w=W; ticks.innerHTML=t.map(v=>`<i class="rtl-tick" style="left:${x(v).toFixed(1)}px"></i>`).join(""); } }
+      else { ticks.innerHTML=""; nTicks=-1; }
+      const hasFut=n&&Math.max(...t)>now+60000; nowm.hidden=!hasFut; if(hasFut) nowm.style.left=x(now)+"px";
+      fut.style.left=x(now)+"px"; fut.style.width=hasFut?(x(b)-x(now))+"px":"0";
+      const kx=n>1?x(t[cur]):W; knob.style.left=kx+"px"; fill.style.width=kx+"px";
+      if(!n){ tb.textContent="--"; ts.textContent="LOADING"; ts.className=""; return; }
+      tb.textContent=hm(t[cur]); const [r,c]=(R.mode==="hires"||R.mode==="vel")?["LATEST SCAN","rtl-n"]:rel(t[cur],cur===n-1); ts.textContent=r; ts.className=c;
+      const top=Math.max(...[".leaflet-top.leaflet-right .leaflet-control-zoom",".rbell"].map(s=>{ const e=rb.querySelector(s); if(!e||!e.offsetWidth) return 0; return e.getBoundingClientRect().bottom-rb.getBoundingClientRect().top; }));
+      ly.style.top=(Math.max(top,110)+10)+"px"; rb.style.setProperty("--rtlh",tl.offsetHeight+"px"); };
+    play.onclick=()=>{ const R=window._rlay(); if(!LOOPS(R.mode)) return; if(!window._radarLoop){ const pb=rb.querySelector(".rplaybtn"); if(pb) pb.click(); window._radarPaused=false; } else window._radarPaused=!window._radarPaused; paint(); };
+    spd.onclick=()=>{ const R=window._rlay(); const i=SP.findIndex(s=>s[0]===R.RADAR.frameMs); R.RADAR.frameMs=SP[(i+1)%SP.length][0]; paint(); };
+    const pick=e=>{ const F=frames(); if(F.ls.length<2) return; const r=tr.getBoundingClientRect(), W=r.width||1, a=Math.min(...F.t), b=Math.max(Math.max(...F.t),Date.now()), v=a+(Math.max(0,Math.min(W,e.clientX-r.left))/W)*(b-a);
+      let j=0; F.t.forEach((tt,k)=>{ if(Math.abs(tt-v)<Math.abs(F.t[j]-v)) j=k; }); window._radarPaused=true; show(F,j); paint(); };
+    tr.addEventListener("pointerdown",e=>{ const R=window._rlay(); if(!window._radarLoop||!LOOPS(R.mode)) return; drag=true; tl.classList.add("drag"); try{ tr.setPointerCapture(e.pointerId); }catch(x){} pick(e); });
+    tr.addEventListener("pointermove",e=>{ if(drag) pick(e); });
+    const end=()=>{ drag=false; tl.classList.remove("drag"); }; tr.addEventListener("pointerup",end); tr.addEventListener("pointercancel",end);
+    setInterval(()=>{ if(!document.hidden) try{ paint(); }catch(e){} },200); }
+})();
 </script>
 </body></html>

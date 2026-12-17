@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="466";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="467";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3829,7 +3829,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
 (function(){
   if(!window.L) return;
   const site=window.__LOC?[__LOC.la,__LOC.lo]:[34.6788,-82.8430];
-  setTimeout(()=>{ try{ if(!window.SDR_GL&&window.SDR_RMAP&&SDR_RMAP.getMaxZoom()>13) SDR_RMAP.setMaxZoom(13); }catch(e){} },4000);   /* v381 no street map on this device: the radar stops at 13 */
+  setTimeout(()=>{ try{ if(!window.SDR_GL&&!window.SDR_STREET&&window.SDR_RMAP&&SDR_RMAP.getMaxZoom()>13) SDR_RMAP.setMaxZoom(13); }catch(e){} },4000);   /* v381 no street map on this device: the radar stops at 13 */
   const m=L.map("rmap",{zoomControl:true,attributionControl:true,scrollWheelZoom:"center",minZoom:4,maxZoom:16,preferCanvas:true,zoomSnap:0.5,wheelPxPerZoomLevel:90}).setView(site,9);
   m.zoomControl.setPosition("topright");
   m.attributionControl.setPrefix(""); m.attributionControl.addAttribution("Radar: NEXRAD"); window.SDR_RMAP=m; m.on("zoomend",()=>window.SDR_CRUMB&&SDR_CRUMB("radar zoom "+m.getZoom()));
@@ -14349,6 +14349,25 @@ html body .radar.rfull.rsheet-on .rsheet{display:block;position:absolute;left:8p
     tr.addEventListener("pointermove",e=>{ if(drag) pick(e); });
     const end=()=>{ drag=false; tl.classList.remove("drag"); }; tr.addEventListener("pointerup",end); tr.addEventListener("pointercancel",end);
     setInterval(()=>{ if(!document.hidden) try{ paint(); }catch(e){} },200); }
+})();
+</script>
+<style id="st467">.leaflet-st-pane{mix-blend-mode:multiply}.leaflet-st-pane img{filter:saturate(.55) contrast(1.08)}</style>
+<script>
+/* v467 street level without WebGL (phones, or any device where the vector map is off): plain picture tiles of streets,
+   towns, lakes and names, shown only from zoom 10 in, blended onto our gray land so it keeps the radar look.
+   Source: window.SDR_STREET_URL if set (a licensed tile server can be dropped in), else the USGS National Map (public domain). */
+window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
+  const URL=window.SDR_STREET_URL||"https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}";
+  const CREDIT=window.SDR_STREET_CREDIT||"Streets: USGS The National Map";
+  const go=()=>{ const m=window.SDR_RMAP; if(!m){ setTimeout(go,700); return; }
+    try{ if(!m.getPane("st")){ const p=m.createPane("st"); p.style.zIndex=155; p.style.pointerEvents="none"; p.classList.add("leaflet-st-pane"); }
+      let bad=0, off=false; const lay=L.tileLayer(URL,{pane:"st",minZoom:10,maxZoom:18,maxNativeZoom:16,keepBuffer:1,updateWhenIdle:true,updateWhenZooming:false,crossOrigin:false,attribution:CREDIT});
+      lay.on("tileerror",()=>{ if(++bad>40&&!off){ off=true; try{ m.removeLayer(lay); }catch(e){} window.SDR_STREET=null; if(m.getMaxZoom()>13) m.setMaxZoom(13); } });
+      lay.on("tileload",()=>{ bad=Math.max(0,bad-1); });
+      lay.addTo(m); if(m.getMaxZoom()<16) m.setMaxZoom(16);
+      // the free single-site and mosaic radar has no more detail past this zoom; past it the radar is drawn soft, not blocky
+    }catch(e){ console.warn("street tiles",e); } };
+  setTimeout(go,1200); return {url:URL};
 })();
 </script>
 </body></html>

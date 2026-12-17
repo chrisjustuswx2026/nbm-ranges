@@ -2633,12 +2633,44 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="471";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>/* v472: (1) automatic reloads wait until nobody is using the page, and come back to the same tab; (2) "Hide my location" takes the dot, name and rings off every map (for recording or sharing a screen). */
+(function(){
+  let act=Date.now(); ["pointerdown","keydown","wheel","touchstart"].forEach(e=>addEventListener(e,()=>{ act=Date.now(); },{passive:true,capture:true}));
+  let pend=null, before=null;
+  const busy=()=>{ if(document.hidden) return false; const b=document.body; if(!b) return true;
+    if(Date.now()-act<20*60e3) return true;
+    if(b.classList.contains("rfull-on")) return true;
+    const p=b.dataset.pane; if(p&&p!=="overview") return true;
+    const cw=document.getElementById("chatwrap"); if(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none") return true;
+    return false; };
+  const go=()=>{ try{ if(before) before(); }catch(e){}
+    try{ const p=document.body&&document.body.dataset.pane; if(p&&/^(schedule|maps|briefing|live)$/.test(p)) history.replaceState(history.state,"",location.pathname+location.search+"#"+p); }catch(e){}
+    location.reload(); };
+  window.SDR_RELOAD=function(why,fn){ if(fn) before=fn; if(!busy()){ go(); return; } if(pend) return; pend=setInterval(()=>{ if(!busy()){ clearInterval(pend); pend=null; go(); } },60e3); };
+  // ---- hide my location ----
+  const pref=()=>{ try{ return !!JSON.parse(localStorage.getItem("sdr-prefs")||"{}").hideloc; }catch(e){ return false; } };
+  let q=null; try{ q=new URLSearchParams(location.search).get("noloc"); }catch(e){}
+  const LOC=[];
+  const hide=(l,on)=>{ try{ if(on){ if(l._sdrHid) return; l._sdrHid={opacity:l.options.opacity,fillOpacity:l.options.fillOpacity}; l.setStyle({opacity:0,fillOpacity:0}); }
+      else if(l._sdrHid){ const s=l._sdrHid; l._sdrHid=null; l.setStyle(s); } }catch(e){} };
+  window.SDR_NOLOC_SET=function(on,keep){ on=!!on; window.SDR_NOLOC=on; document.documentElement.classList.toggle("sdr-noloc",on); LOC.forEach(l=>hide(l,on));
+    if(keep){ try{ const P=JSON.parse(localStorage.getItem("sdr-prefs")||"{}"); P.hideloc=on; localStorage.setItem("sdr-prefs",JSON.stringify(P)); }catch(e){} }
+    document.querySelectorAll(".rsh-loc").forEach(b=>b.setAttribute("aria-pressed",on)); };
+  if(window.L&&L.CircleMarker){ const tag=o=>{ o.className=((o.className||"")+" sdrloc").trim(); };
+    L.CircleMarker.addInitHook(function(){ const o=this.options; let mine=false;
+      if(L.Circle&&this instanceof L.Circle){ const r=(o.radius||0)/1609.34; mine=o.dashArray==="5 4"&&(Math.abs(r-10)<.01||Math.abs(r-30)<.01); }
+      else if(o.fillColor==="#F28C28"&&o.fillOpacity===1){ mine=true; const bt=this.bindTooltip; this.bindTooltip=function(c,t){ t=Object.assign({},t||{}); tag(t); return bt.call(this,c,t); }; }
+      if(!mine) return; tag(o); LOC.push(this); this.on("add",()=>{ if(window.SDR_NOLOC) hide(this,true); }); }); }
+  window.SDR_NOLOC_SET(q==="1"?true:q==="0"?false:pref());
+  document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
+})();
+</script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
+<script>window.SDR_VER="472";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
-    try{ if(sessionStorage.getItem("sdr-reloaded-to")===String(j.v)) return; sessionStorage.setItem("sdr-reloaded-to",String(j.v)); }catch(e){}
-    location.reload(); }).catch(()=>{}); };
+    try{ if(sessionStorage.getItem("sdr-reloaded-to")===String(j.v)) return; }catch(e){}
+    SDR_RELOAD("ver",()=>{ try{ sessionStorage.setItem("sdr-reloaded-to",String(j.v)); }catch(e){} }); }).catch(()=>{}); };
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") chk(); }); addEventListener("pageshow",chk); setInterval(chk,30*60e3); setTimeout(chk,60e3); })();
 </script>
 <script>/* v440 hunting, fishing and skiing show on the consumer brand only (its mirror puts its name in the title); the SDR dashboard hides them */
@@ -3901,11 +3933,11 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   }
   m.on("moveend",()=>{ if(mode==="mosaic"||!STATIONS||!STATIONS.length) return; const c=m.getCenter(), st=nearest(c.lat,c.lng); if(st&&st.id!==RADAR_SITE) setMode(mode); });
   let lastImg = Date.now(); window._noteRadarImg = ()=>{ lastImg = Date.now(); };
-  setInterval(()=>{ if(Date.now()-lastImg > 15*60000) location.reload(); }, 60000);
+  setInterval(()=>{ const mp=document.getElementById("rmap"); if(document.hidden||!mp||!mp.getClientRects().length){ lastImg=Date.now(); return; } if(Date.now()-lastImg > 15*60000) SDR_RELOAD("radar"); }, 60000);   // v472: only counts while the radar is on screen
   const bootAt = Date.now();
   setInterval(()=>{ const c=document.getElementById("call"); const calm = c && !/action|headsup/.test(c.className);
     const away = document.visibilityState==="hidden" || !document.body.classList.contains("rfull-on");   // active weather: still reload, just not while the full-screen radar is open
-    if(Date.now()-bootAt > 6*3600000 && (calm || away)) location.reload(); }, 5*60000);
+    if(Date.now()-bootAt > 6*3600000 && (calm || away)) SDR_RELOAD("6h"); }, 5*60000);
   function buildFrames(){
     const stamp=Math.floor(Date.now()/RADAR.refreshMs);
     // v115: every frame, including the newest, comes from the radar cache (the 1-km MRMS export was coming up blank on the live site)
@@ -4865,7 +4897,7 @@ window.MAPROOM = (function(){
     out+=land.map(f=>`<path d="${path(f.geometry)}" fill="none" stroke="#000" stroke-width="${W>500?1.1:.8}"/>`).join("");
     const placed=[]; [...(opts.points||[])].reverse().forEach(p=>{ const [x,y]=P(p.lo,p.la); const w=(p.label||"").length*6.6+10;
       const lab = p.label && !placed.some(q=>Math.abs(q.y-y)<13 && +x+w>q.x-3 && +x<q.x+q.w+3); if(lab||!p.label) placed.push({x:+x,y:+y,w:p.label?w:20});
-      if(lab||!p.label||p.fill==="#F28C28") out+=`<circle cx="${x}" cy="${y}" r="${p.r||4}" fill="${p.fill||"#F28C28"}" stroke="#000" stroke-width="1.5"/>${lab?`<text x="${+x+7}" y="${+y+4}" class="mrt">${p.label}</text>`:""}`; });
+      const me=p.fill==="#F28C28"; if(me&&window.SDR_NOLOC) return; const mc=me?' class="sdrloc"':""; if(lab||!p.label||me) out+=`<circle cx="${x}" cy="${y}" r="${p.r||4}" fill="${p.fill||"#F28C28"}" stroke="#000" stroke-width="1.5"${mc}/>${lab?`<text x="${+x+7}" y="${+y+4}" class="mrt${me?" sdrloc":""}">${p.label}</text>`:""}`; });
     return out+"</svg>";
   }
   const dayName=(d)=>{ const t=new Date(); t.setDate(t.getDate()+d); const lab=d===0?"TODAY":d===1?"TOMORROW":t.toLocaleDateString("en-US",{weekday:"long"}).toUpperCase(); return lab+" · "+t.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}).toUpperCase(); };
@@ -7568,6 +7600,8 @@ window.SDR_GL=(function(){
          <div class="row"><span class="tx">Ski</span>${sw(P.t_ski,"t_ski")}</div>
          <div class="row"><span class="tx">Hunt &amp; Fish</span>${sw(P.t_hunt,"t_hunt")}</div>
        </div>
+      <h4>MAPS</h4>
+      <div class="grp"><div class="row"><span class="tx">Hide my location<small>Takes your dot, name and rings off the maps. Good for recording or sharing your screen.</small></span>${sw(P.hideloc,"hideloc")}</div></div>
        <h4>SOUND</h4>
       <div class="grp"><div class="row"><span class="tx">Alert sounds<small>A tone when the call changes while the dashboard is open.</small></span>${sw(soundOn(),"sound")}</div></div>
       <h4>SUPPORT</h4>
@@ -10993,7 +11027,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   const tick=()=>{ const c=document.getElementById("wallclk"); if(c) c.textContent=new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); }; tick(); setInterval(tick,15000);
   let rl=null;
   const on=v=>{ document.body.classList.toggle("wall",v); const t=document.querySelector('nav.tabs button[data-pane="overview"]'); if(v&&t) t.click();
-    [80,600,1500].forEach(t=>setTimeout(()=>{ window.dispatchEvent(new Event("resize")); try{ window.SDR_RMAP&&SDR_RMAP.invalidateSize(); }catch(e){} },t)); clearInterval(rl); if(v) rl=setInterval(()=>{ if(!document.hidden) location.reload(); },30*60e3);
+    [80,600,1500].forEach(t=>setTimeout(()=>{ window.dispatchEvent(new Event("resize")); try{ window.SDR_RMAP&&SDR_RMAP.invalidateSize(); }catch(e){} },t)); clearInterval(rl); if(v) rl=setInterval(()=>{ if(!document.hidden) SDR_RELOAD("wall"); },30*60e3);
     try{ const u=new URL(location.href); v?u.searchParams.set("wall",""):u.searchParams.delete("wall"); history.replaceState(null,"",u.toString().replace(/wall=(&|$)/,"wall$1")); }catch(e){} };
   bar.querySelector("button").onclick=()=>on(false);
   document.addEventListener("keydown",e=>{ if((e.key==="w"||e.key==="W")&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||"")&&!(e.target&&e.target.isContentEditable)) on(!document.body.classList.contains("wall")); });
@@ -14344,5 +14378,18 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
       ul.insertAdjacentHTML("beforeend",`<li class="nx48 headsup"><b>${day} ${dd}</b>early look: severe storms possible</li>`); ul.hidden=false;
     }catch(e){} finally{ busy=false; } }
   addEventListener("sdr-next",()=>setTimeout(run,300)); setTimeout(run,9000); setInterval(run,10*60e3); })();
+</script>
+<style id="loc472">
+.rsheet .rsh-loc{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.07);color:#fff;font:700 12.5px/1.2 var(--display,inherit);letter-spacing:.04em;cursor:pointer;text-align:left}
+.rsheet .rsh-loc small{display:block;font-weight:500;font-size:10.5px;letter-spacing:0;color:#A9B6CC;margin-top:3px}
+.rsheet .rsh-loc i{flex:0 0 auto;width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;transition:background .15s}
+.rsheet .rsh-loc i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.rsheet .rsh-loc[aria-pressed="true"] i{background:#22C55E}.rsheet .rsh-loc[aria-pressed="true"] i::after{transform:translateX(16px)}
+</style>
+<script>/* v472: Hide my location switch in the radar layers sheet */
+(function(){ let n=0; const t=setInterval(()=>{ const s=document.querySelector(".rsheet .rsh-t"); if(!s&&++n<40) return; clearInterval(t); if(!s||document.querySelector(".rsh-loc")) return;
+  const b=document.createElement("button"); b.type="button"; b.className="rsh-loc"; b.setAttribute("aria-pressed",!!window.SDR_NOLOC);
+  b.innerHTML='<span>Hide my location<small>Takes your dot, name and rings off the map. Good for recording or sharing your screen.</small></span><i></i>';
+  b.onclick=()=>window.SDR_NOLOC_SET&&SDR_NOLOC_SET(!window.SDR_NOLOC,true); s.insertAdjacentElement("afterend",b); },250); })();
 </script>
 </body></html>

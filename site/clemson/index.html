@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="469";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="470";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -14376,17 +14376,6 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
   setTimeout(go,1200); return {url:URL};
 })();
 </script>
-<style id="dl468">
-#sdr-dl{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:rgba(3,7,15,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#sdr-dl .c{width:min(420px,100%);background:#0E1A33;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,.5)}
-#sdr-dl .k{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:#F28C28;margin-bottom:6px}
-#sdr-dl h3{margin:0 0 6px;font-family:var(--display);font-size:20px;line-height:1.2}
-#sdr-dl p{margin:0 0 14px;color:#C9D3E6;font-size:14px;line-height:1.4}
-#sdr-dl .h{font-size:12px;color:#7D8AA3;margin:-6px 0 14px;word-break:break-all}
-#sdr-dl .r{display:flex;gap:8px}
-#sdr-dl a,#sdr-dl button{flex:1;display:block;text-align:center;border-radius:12px;padding:12px;font-weight:800;font-size:14px;letter-spacing:.04em;text-decoration:none;border:0;cursor:pointer}
-#sdr-dl a{background:#fff;color:#0A1428}#sdr-dl button{background:rgba(255,255,255,.1);color:#fff}
-</style>
 <script>
 /* v468 deep links: what a push (or any shared link) opens. Same for every site page. Read once on load, and again when
    the service worker hands the open page a url ({sdr:"open", url}).
@@ -14394,18 +14383,13 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
      ?open=brief  [&id=latest|team-<id>|<category>]                                       a briefing
      ?open=live                                                                           the 24/7 channel
      ?open=tab&tab=overview|schedule|maps|briefing|live                                   a tab
-     ?open=link&u=<https url> [&t=title] [&b=text]                                        YouTube, Facebook and the like:
-       a card with an Open button (only these hosts; anything else is ignored) */
+     ?open=link&u=<https url>   YouTube, Facebook and the like: goes straight there (only these hosts; anything else is ignored) */
 (function(){
   const OK=/(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|fb\.me|instagram\.com|x\.com|twitter\.com|tiktok\.com|sdrweather\.app|weather\.gov|chrisjustuswx2026\.github\.io)$/i;
   const wait=(f,n=60)=>new Promise(r=>{ let i=0; const t=setInterval(()=>{ i++; let v=null; try{ v=f(); }catch(e){} if(v||i>=n){ clearInterval(t); r(v); } },400); });
   const tab=p=>{ const b=document.querySelector(`.tabs button[data-pane="${p}"]`); if(b) b.click(); return !!b; };
   const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  function card(u,t,b){ let x; try{ x=new URL(u); }catch(e){ return; } if(x.protocol!=="https:"||!OK.test(x.hostname)) return;
-    document.getElementById("sdr-dl")?.remove(); const d=document.createElement("div"); d.id="sdr-dl";
-    const yt=/youtu/.test(x.hostname), fb=/facebook|fb\./.test(x.hostname);
-    d.innerHTML=`<div class="c" role="dialog" aria-modal="true"><div class="k">FROM YOUR WEATHER TEAM</div><h3>${esc(t||(yt?"Live coverage on YouTube":fb?"Live on Facebook":"Open this link"))}</h3>${b?`<p>${esc(b)}</p>`:""}<div class="h">${esc(x.hostname.replace(/^www\./,""))}</div><div class="r"><button type="button">Not now</button><a href="${esc(x.href)}" target="_blank" rel="noopener">${yt?"WATCH":"OPEN"}</a></div></div>`;
-    d.addEventListener("click",e=>{ if(e.target===d||e.target.tagName==="BUTTON"||e.target.tagName==="A") setTimeout(()=>d.remove(),50); }); document.body.appendChild(d); }
+  function card(u){ let x; try{ x=new URL(u); }catch(e){ return; } if(x.protocol!=="https:"||!OK.test(x.hostname)) return; location.assign(x.href); }   // v470 straight to the link, no card
   async function brief(id){ id=id||"latest"; tab("briefing");
     const b=await wait(()=>{ if(!window.BRIEF||!BRIEF.list) return null; const L=BRIEF.list()||[]; if(!L.length) return null; return id==="latest"?L[0]:id.startsWith("team-")?L.find(x=>x.srv&&"team-"+x.id===id):L.find(x=>(x.cat||"").toLowerCase()===id.toLowerCase())||null; },30);
     if(b) try{ BRIEF.show(b); }catch(e){} }
@@ -14416,7 +14400,7 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
   function run(q){ const o=(q.get("open")||"").toLowerCase(); if(!o) return false; window.SDR_CRUMB&&SDR_CRUMB("deeplink "+o);
     if(o==="radar") radar(q); else if(o==="brief"||o==="briefing") brief(q.get("id")); else if(o==="live"||o==="channel") tab("live");
     else if(o==="tab"){ const t=q.get("tab"); if(/^(overview|schedule|maps|briefing|live)$/.test(t||"")) tab(t); }
-    else if(o==="link") card(q.get("u"),q.get("t"),q.get("b")); return true; }
+    else if(o==="link") card(q.get("u")); return true; }
   window.SDR_DEEPLINK=u=>{ try{ const x=new URL(u,location.href); return run(x.searchParams); }catch(e){ return false; } };
   const go=()=>{ try{ const q=new URLSearchParams(location.search); if(!q.get("open")) return; const keep=new URLSearchParams(location.search); ["open","mode","view","loop","id","tab","u","t","b"].forEach(k=>keep.delete(k));
       history.replaceState(history.state,"",location.pathname+(keep.toString()?"?"+keep:"")+location.hash); run(q); }catch(e){} };

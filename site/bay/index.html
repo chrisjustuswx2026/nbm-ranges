@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="473";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="474";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -7455,7 +7455,7 @@ window.SDR_GL=(function(){
   const seenKey = "sdr-ntf-seen"; let seen = {}; try { seen = JSON.parse(localStorage.getItem(seenKey) || "{}"); } catch (e) {}
   const remember = (k, v) => { seen[k] = v; try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch (e) {} };
 
-  async function notify(kind, title, body, pane, target, tag){
+  async function notify(kind, title, body, pane, target, tag, url){
     if (!can || Notification.permission !== "granted") return false;
     // v135: the client's Settings decide which kinds they get (tests always go through)
     if (kind !== "test" && kind !== "hello") { let P = {}; try { P = window.SDR_PREFS ? SDR_PREFS() : {}; } catch (e) {}
@@ -7465,7 +7465,7 @@ window.SDR_GL=(function(){
         let last = null; try { last = JSON.parse(localStorage.getItem("sdr-daystory")||"null"); } catch (e) {}
         if (last && last.k === k2 && Date.now() - last.t < 20*3600e3) return false; localStorage.setItem("sdr-daystory", JSON.stringify({k:k2,t:Date.now()})); } catch (e) {} }
     const r = reg || await navigator.serviceWorker.ready;
-    try { await r.showNotification(title, { body, icon: "./icons/icon-192.png", badge: "./icons/badge-96.png", tag: tag || kind, renotify: true, data: { pane: pane || "overview", target: target || "" } }); return true; }
+    try { await r.showNotification(title, { body, icon: "./icons/icon-192.png", badge: "./icons/badge-96.png", tag: tag || kind, renotify: true, data: { pane: pane || "overview", target: target || "", url: url || undefined } }); return true; }
     catch (e) { try { new Notification(title, { body, icon: "./icons/icon-192.png" }); return true; } catch (x) { return false; } }
   }
   window.SDR_NOTIFY = notify;
@@ -7514,7 +7514,7 @@ window.SDR_GL=(function(){
     const _urg = b.srv || /^(SEVERE|FLOOD|TROPICAL)$/.test(String(b.cat||"")) || /Warning|Watch/.test(String(b.title||"")), _quiet = !_urg && seen.routine && Date.now() - seen.routine < 90*60e3;
     if (b.cat === "DAILY") { const _k = new Date().toDateString() + (b.slot||"am"), _dup = seen.daily === _k; remember("daily", _k); if (_quiet || _dup) return; { const _hr=new Date().getHours(), _m=/(-?\d+)°/.exec(String(b.sub||"")); if(_hr>=22||_hr<6) return; if(/freez/i.test(String(b.title||""))&&_m&&+_m[1]>32) return; if(window.SDR_GATE&&!SDR_GATE.okToSend(b.title,b.sub)) return; } remember("routine", Date.now()); notify("daily", b.slot==="pm" ? `🌤️ ${new Date().getHours()>=17?"EVENING":"AFTERNOON"} UPDATE · ${SITE}` : `☀️ TODAY'S BRIEFING · ${SITE}`, `${b.title}${b.sub ? " — " + b.sub : ""}`.slice(0, 180), "briefing", "", "daily"); return; }
     if (_quiet) return; if (!_urg) remember("routine", Date.now());
-    if(!b.srv&&!b.team&&window.SDR_GATE&&!SDR_GATE.okToSend(b.title,b.sub)) return; if(b.quiet) return; const _short=(b.page&&b.page.push)||((b.title||"Weather update").split(/[.:;—–-]/)[0].trim().split(/\s+/).slice(0,7).join(" ")); notify("brief", (b.srv&&b.pushT)?String(b.pushT).slice(0,40):(b.srv?(b.video?"New briefing + video":"New briefing"):`New briefing · ${SITE}`), (b.srv&&b.pushB)?String(b.pushB).slice(0,110):_short.slice(0,60), "briefing", "", "brief"); }, 30000);
+    if(!b.srv&&!b.team&&window.SDR_GATE&&!SDR_GATE.okToSend(b.title,b.sub)) return; if(b.quiet) return; const _short=(b.page&&b.page.push)||((b.title||"Weather update").split(/[.:;—–-]/)[0].trim().split(/\s+/).slice(0,7).join(" ")); notify("brief", (b.srv&&b.pushT)?String(b.pushT).slice(0,40):(b.srv?(b.video?"New briefing + video":"New briefing"):`New briefing · ${SITE}`), (b.srv&&b.pushB)?String(b.pushB).slice(0,110):_short.slice(0,60), "briefing", "", "brief", (()=>{ const l=b.srv&&b.page&&typeof b.page.link==="string"?b.page.link:""; return /^\.\/\?open=[a-z]+(&[a-z]+=[\w-]+)*$/.test(l)||/^https:\/\/[^\s"<>]+$/.test(l)?l:""; })()); }, 30000);   // v474: the desk picks what the tap opens
 
   // 3) twice a day, if the app is open: the What's Next headline
   setInterval(() => { const d = new Date(), hm = d.getHours() * 60 + d.getMinutes(); const slot = hm >= 500 && hm < 540 ? "am" : hm >= 980 && hm < 1020 ? "pm" : null; if (!slot) return;

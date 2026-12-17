@@ -2633,7 +2633,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
 .chplay i{width:76px;height:76px;border-radius:50%;background:#E5484D;display:grid;place-items:center;box-shadow:0 8px 28px rgba(229,72,77,.45)}
 .chplay b{font-family:var(--display);font-weight:800;letter-spacing:.14em;font-size:13px}
 </style>
-<script>window.SDR_VER="467";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="471";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -4768,7 +4768,12 @@ window.MAPDATA = async function(){
     (async()=>{ try{ const svc=`${MS}/vector/rest/services/outlooks/SPC_wx_outlks/MapServer`; const Ls=((await get(svc+"?f=json")).layers||[]).filter(l=>!/group/i.test(l.type||""));
         out.spc48=[]; for(const d of [4,5,6,7,8]){ const ly=Ls.find(l=>new RegExp(`day ?${d}(?!\\s*[-–]\\s*\\d)`,"i").test(l.name)&&!/categ/i.test(l.name));
           if(!ly){ out.spc48.push({day:d,features:[]}); continue; }
-          try{ const j=await q(svc,ly.id); out.spc48.push({day:d,features:(j.features||[]).filter(f=>f.geometry).map(f=>{ const p=f.properties||{}; const v=parseFloat(String(p.label||p.LABEL||p.dn||p.DN||"").replace(/[^\d.]/g,""))||15; f._p=v<1?Math.round(v*100):v; f._day=d; return f; })}); }catch(e){ out.spc48.push({day:d,features:[]}); } }
+          // v469 each day is asked up to 3 times (the map service drops a request now and then); a day that still fails is marked failed, not "no risk".
+          // An empty day comes back as one tiny placeholder shape with dn 0: that's no area, not a 15% area. Each area carries its real date (issue date + day - 1).
+          let j=null; for(let i=0;i<3&&!j;i++){ try{ const r=await q(svc,ly.id); if(r&&Array.isArray(r.features)) j=r; }catch(e){} if(!j&&i<2) await new Promise(r=>setTimeout(r,i?4000:1500)); }
+          if(!j){ out.spc48.push({day:d,features:[],failed:true}); continue; }
+          out.spc48.push({day:d,features:(j.features||[]).filter(f=>f.geometry).map(f=>{ const p=f.properties||{}; const raw=String(p.label||p.LABEL||(p.dn!=null?p.dn:p.DN!=null?p.DN:"")).replace(/[^\d.]/g,""); const v=raw===""?15:parseFloat(raw); f._p=v<1&&v>0?Math.round(v*100):v; f._day=d;
+            const m=String(p.idp_source||p.IDP_SOURCE||"").match(/otlk_(\d{4})(\d{2})(\d{2})/); if(m){ const t=new Date(+m[1],+m[2]-1,+m[3]+d-1); f._date=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"); } return f; }).filter(f=>f._p>=5)}); }
       }catch(e){ out.spc48=null; } })(),
     (async()=>{ try{ const svc=`${MS}/vector/rest/services/precip/wpc_qpf/MapServer`; const Ls=((await get(svc+"?f=json")).layers||[]).filter(l=>!/group/i.test(l.type||"")); window._WPC_LAYERS=Ls.map(l=>l.name);
         const pick=(a,b)=>Ls.find(l=>{ const n=l.name.toLowerCase(); const mm=n.match(/days? ?(\d)(?:\s*(?:-|–|to|thru|through)\s*(\d))?/); if(!mm) return false; const x=+mm[1], y=mm[2]?+mm[2]:x; return x===a&&y===b; });
@@ -5951,8 +5956,8 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
       out.push({k:"ero"+d, v:String(here), kind:"ero", day:t, d, lvl:here});
       const dm={}, m=perState(f,x=>x._lvl,dm); out.push({k:"rst2-ero"+d, v:JSON.stringify(m), kind:"rst", prod:"ero", day:t, d, m, dm}); });
     // c) severe risk days 4-8 at the site
-    if(D.spc48){ let best=null; D.spc48.forEach(x=>(x.features||[]).forEach(f=>{ if(at(f.geometry,s)&&(!best||(f._p||15)>best.p)) best={p:f._p||15,day:x.day}; }));
-      out.push({k:"spc48", v:best?`${best.day}:${best.p}`:"none", kind:"spc48", best}); }
+    if(D.spc48&&!D.spc48.some(x=>x.failed)){ let best=null; D.spc48.forEach(x=>(x.features||[]).forEach(f=>{ if(at(f.geometry,s)&&(!best||(f._p||15)>best.p||((f._p||15)===best.p&&x.day<best.day))) best={p:f._p||15,day:x.day,date:f._date||""}; }));
+      out.push({k:"spc48", v:best?`${best.date||best.day}:${best.p}`:"none", kind:"spc48", best}); }   // v469 keyed by the real date, so the same risk doesn't re-brief as day 7 turns into day 6
     // d) tropics: areas the hurricane center is watching near our coast, and cones touching our states
     if(D.tropics){ const R={Low:1,Medium:2,High:3}; const mi=(c)=>Math.round(Math.hypot((c[0]-s.lo)*Math.cos((c[1]+s.la)/2*Math.PI/180),c[1]-s.la)*69);
       const near=(D.tropics.areas||[]).map(f=>{ const c=stCen(f); if(!c) return null; const p=f.properties||{}; return {c,r:R[f._risk]||1,f,mi:mi(c),where:window.SDR_NEARPLACE?SDR_NEARPLACE(c[1],c[0]):"",p2:p.prob2day||p.PROB2DAY||"",p7:p.prob7day||p.PROB7DAY||""}; })
@@ -6043,8 +6048,9 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
         const sts=[...ups,...dns,...ends].map(x=>x[0]); const where="parts of "+(sts.length<=2?listSt(sts):"the region"); const close=Math.min(...sts.map(x=>(c.dm&&c.dm[x])||1e9));
         title=title||(ups.length&&!dns.length&&!ends.length?`${cap(what)} raised for ${where} ${d}`:!ups.length&&dns.length&&!ends.length?`${cap(what)} lowered for ${where} ${d}`:!ups.length&&!dns.length?`${cap(what)} eases for ${where} ${d}`:`${cap(what)} changes for ${where} ${d}`);
         sub=sub||`Nearby, not at ${city0}${close<1e9?`; the closest part is about ${Math.max(10,close)} miles away`:""}. No change to your plans ${d}.`; if(cat==="UPDATE") cat=isE?"FLOOD":"SEVERE"; H({kind:"rst",prod:c.prod,d:dd,st:sts},0.5); }
-      if(c.kind==="spc48"){ if(c.v==="none"){ return; } const [dy,p]=c.v.split(":").map(Number), t=new Date(); t.setDate(t.getDate()+dy-1); const d=dname(t);
+      if(c.kind==="spc48"){ if(c.v==="none"){ return; } const B=c.best||{}, p=B.p||+String(c.v).split(":").pop()||15; let t=new Date(); if(B.date) t=new Date(B.date+"T12:00:00"); else t.setDate(t.getDate()+(B.day||7)-1); const t0=new Date(); t0.setHours(0,0,0,0); const dy=Math.max(1,Math.round((new Date(t).setHours(0,0,0,0)-t0)/864e5)); const d=dname(t);
         L.push(`<b>Early heads-up:</b> the SDR Weather Intelligence Division is monitoring a ${p}% chance of severe storms near ${city0} ${d}, ${dy} days out.`); title=title||`Early look: severe storms possible ${d}`; sub=sub||`It's ${dy} days out, so the details will change, but the pattern supports severe storms near ${city0} ${d}.`;
+        try{ const ds=new Date(t).toDateString(), row=((window.STRIPS&&STRIPS.days&&STRIPS.days())||[]).find(x=>x.date&&new Date(x.date).toDateString()===ds); if(!row||(+row.thunder||0)<20&&!row.storm) L.push(`<b>Our 10-day:</b> ${row?`no storms in it yet for ${d}`:`${d} is past the end of it`}. This is the bigger pattern talking; the day-by-day forecast will catch up if it holds.`); }catch(e){}   // v469 say it when our own forecast doesn't show it yet
         outro=outro||"This far out we can see the setup, not the timing or the exact area. Expect the risk to sharpen, shift or drop over the next few days. We'll keep you posted."; if(cat==="UPDATE") cat="SEVERE"; H({kind:"spc48",day:dy},0.8); }
       if(c.kind==="trop"){ const R=["","low","medium","high"]; const near=c.near||[]; const prevA=c.prev?JSON.parse(c.prev):["",0,false];
         if(c.mine&&!prevA[2]){ L.push(`<b>${city0} is in a tropical system's forecast cone.</b>`); title=title||`Tropical system: ${city0} in the forecast cone`; sub=sub||`A tropical system's track forecast now includes ${city0}. Impacts depend on the exact track and strength; we'll walk you through it as it develops.`; }
@@ -10889,7 +10895,7 @@ window.SDR_RG3=function(){ const B=window.SDR_BUCKET, el=document.getElementById
     const bimg=document.querySelector("#brand img"), blg=bimg&&bimg.src?`<img class="shlogo" alt="" src="${esc(bimg.src)}">`:`<i>${IC.sched}</i>`;
     const swhd=`<span class="shbrand">${blg}<span class="shwm"><em>SCHEDULE WATCH</em><small><s class="shlive"></s>Live · checked every few hours</small></span></span>`;
     const only=/Chris Justus/i.test(document.title||"")?"ONLY ON CJWX":"ONLY ON SDR";
-    if(!n) html=`<button type="button" class="shadd shempty"><span>${swhd}<u class="shonly">${only}</u><b>We'll watch the weather for your plans</b><small class="shwhy">Add a game, trip or wedding. We check it every few hours and tell you the moment the forecast changes.</small><span class="shqs"><i>Trip</i><i>Game</i><i>Wedding</i><i>Practice</i></span></span><s>+</s></button>`;
+    if(!n) html=`<button type="button" class="shadd shempty"><span>${swhd}<u class="shonly">${only}</u>${/Chris Justus/i.test(document.title||"")?`<b>We'll watch the weather for your plans</b><small class="shwhy">Add a game, trip or wedding. We check it every few hours and tell you the moment the forecast changes.</small><span class="shqs"><i>Trip</i><i>Game</i><i>Wedding</i><i>Practice</i></span>`:`<b>We'll watch the weather for your events</b><small class="shwhy">Add a festival, game day, parade or concert. We check it every few hours and alert you the moment the forecast changes.</small><span class="shqs"><i>Festival</i><i>Game day</i><i>Parade</i><i>Concert</i></span>`}</span><s>+</s></button>`;
     else{ const G=[]; L.forEach(e=>{ const d0=new Date(e.start); d0.setHours(0,0,0,0); const k=e.name+"|"+(e.place||""), g=G.find(x=>x.k===k&&d0-x.last>0&&d0-x.last<=864e5+3600e3); if(g){ g.ev.push(e); g.last=+d0; } else G.push({k,ev:[e],last:+d0}); });
       const rk=e=>!e.r||e.r.lv==null||e.r.long?-1:e.r.wt&&!e.r.lv?0.5:e.r.lv, md={month:"short",day:"numeric"};
       const rows=G.slice(0,3).map(g=>{ if(g.ev.length<2) return null; const E=g.ev, w=E.reduce((m,e)=>rk(e)>rk(m)?e:m,E[0]), [c,wd]=pill(w), a=new Date(E[0].start), z=new Date(E[E.length-1].start);
@@ -11336,14 +11342,14 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     d.innerHTML=`<div class="swsmart">
         <div class="swin"><b class="swq">Tell us what's coming up.</b><p class="swsub">We'll watch the weather for you.</p>
-        <div class="swbox"><textarea id="sw-say" rows="3" placeholder="Like: soccer practice Tue and Thu at 5:30 through December"></textarea>
+        <div class="swbox"><textarea id="sw-say" rows="3" placeholder="${/Chris Justus/i.test(document.title||"")?"Like: soccer practice Tue and Thu at 5:30 through December":"Like: holiday parade downtown Sat at 6 PM, or the fall festival Oct 17 to 19"}"></textarea>
           <button type="button" class="swsend" id="sw-read" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
         <div class="swtiles"><button type="button" class="swtile" id="sw-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button><label class="swtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>Upload</span><input type="file" id="sw-file" accept="image/*,.pdf,.xlsx,.xls,.xlsm,.ods,.numbers,.docx,.csv,.tsv,.txt,.ics,application/pdf,text/calendar,text/csv" hidden></label><button type="button" class="swtile" id="sw-man"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add manually</span></button></div>
         <small class="swhint2">Upload a photo or screenshot of a schedule, a PDF, Excel, Word or calendar file.</small></div>
         <div class="swstat" id="sw-stat" hidden></div>
         <div class="swrev" id="sw-rev" hidden></div></div>
       <details class="swopt swhand"><summary>Add manually</summary><div class="swf">
-        <label class="swl"><small>What</small><input id="sw-n" placeholder="Soccer practice, wedding, trip…" autocomplete="off"></label>
+        <label class="swl"><small>What</small><input id="sw-n" placeholder="${/Chris Justus/i.test(document.title||"")?"Soccer practice, wedding, trip…":"Festival, game day, parade, concert…"}" autocomplete="off"></label>
         <div class="swr2"><label class="swl"><small>Date</small><input id="sw-d" type="date"></label><label class="swl"><small>Time</small><input id="sw-t" type="time" value="10:00"></label></div>
         <label class="swl"><small>Where</small><input id="sw-p" placeholder="Like Clemson, SC. Leave blank for here." autocomplete="off"></label>
         <div class="swr2"><label class="swl"><small>Ends (optional)</small><input id="sw-e" type="time"></label><span></span></div>
@@ -12747,7 +12753,7 @@ body.no-outdoors #gl-o{display:none!important}
       if(/\bheat\b/i.test(title||"")&&Dy().length&&!any(d=>(+d.hi||0)>=93)) F.push(["heat-without-heat",title]);
       if(/\bsnow\b/i.test(title||"")&&Dy().length&&!any(d=>(+d.snowP||0)>=20||(d.sr&&d.sr[2]>0)||/snow|flurr|wintry/i.test(d.short||""))&&!Hr().some(h=>(+h.pop||0)>=30&&h.temp!=null&&+h.temp<=35)) F.push(["snow-without-snow",title]);
       if(/\bice\b|freezing rain/i.test(title||"")&&Dy().length&&!any(d=>(+d.iceP||0)>=20||(d.ir&&d.ir[2]>0)||(+d.snowP||0)>=20||/ice|freezing rain|sleet|wintry/i.test(d.short||""))&&!Hr().some(h=>(+h.pop||0)>=30&&h.temp!=null&&+h.temp<=35)) F.push(["ice-without-ice",title]);
-      if((/\bstorms?\b|thunder/i.test(title||""))&&!/winter storm|tropical|hurricane/i.test(title||"")&&!/Level \d risk|risk raised|organizing nearby/i.test(S)&&Dy().length&&!any(d=>(+d.thunder||0)>=20||d.storm||/thunder|storm/i.test(d.short||""))&&!Hr().some(h=>(+h.thunder||0)>=20)) F.push(["storms-without-thunder",title]);
+      if((/\bstorms?\b|thunder/i.test(title||""))&&!/winter storm|tropical|hurricane/i.test(title||"")&&!/Level \d risk|risk raised|organizing nearby|early look/i.test(S)&&Dy().length&&!any(d=>(+d.thunder||0)>=20||d.storm||/thunder|storm/i.test(d.short||""))&&!Hr().some(h=>(+h.thunder||0)>=20)) F.push(["storms-without-thunder",title]);
       const rd=/Level \d risk|risk raised|organizing nearby/i.test(S)?null:/\b(rain|storms?|showers|downpours)\b[^.,;:]*?\b(today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b/i.exec(title||""); if(rd&&!/until|through|ends|ending|dry|early|overnight/i.test(title||"")){ const offs=offOf(rd[2]); if(offs){ const w=offs.map(o=>[wetOn(o),wetOn(o-1)]).flat().filter(v=>v!=null); if(w.length&&Math.max(...w)<30) F.push(["rain-day-wrong",`${rd[2]}: rain chance ${Math.max(...w)}%`]); } }
       const rg=range(); if(rg) for(const q of sents(S)){ if(/feel|wind chill|heat index|normal|record|colder|warmer|drop about|rise about|about \d+° /i.test(q)) continue; [...q.matchAll(/(-?\d+)°/g)].forEach(x=>{ const n=+x[1]; if(n<rg[0]-4||n>rg[1]+4) F.push(["headline-temp-not-in-forecast",`${n}° (forecast ${rg[0]}° to ${rg[1]}°)`]); }); }
       const cd=/(\d0)s to (\d0)s by (next )?(\w+day)/i.exec(S); if(cd){ const offs=offOf((cd[3]||"")+cd[4])||[], E=offs.map(o=>entry(o)).filter(x=>x&&x.hi!=null); if(E.length&&!E.some(e=>+e.hi>=+cd[2]-3&&+e.hi<=+cd[2]+12)) F.push(["temperature-trend-wrong",`${cd[0]}: ${cd[4]} high ${E[0].hi}°`]); }
@@ -14369,5 +14375,55 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
     }catch(e){ console.warn("street tiles",e); } };
   setTimeout(go,1200); return {url:URL};
 })();
+</script>
+<script>
+/* v468 deep links: what a push (or any shared link) opens. Same for every site page. Read once on load, and again when
+   the service worker hands the open page a url ({sdr:"open", url}).
+     ?open=radar  [&mode=mosaic|ptype|hires|vel] [&view=site|state|region|us] [&loop=1]   full-screen radar
+     ?open=brief  [&id=latest|team-<id>|<category>]                                       a briefing
+     ?open=live                                                                           the 24/7 channel
+     ?open=tab&tab=overview|schedule|maps|briefing|live                                   a tab
+     ?open=link&u=<https url>   YouTube, Facebook and the like: goes straight there (only these hosts; anything else is ignored) */
+(function(){
+  const OK=/(^|\.)(youtube\.com|youtu\.be|facebook\.com|fb\.watch|fb\.me|instagram\.com|x\.com|twitter\.com|tiktok\.com|sdrweather\.app|weather\.gov|chrisjustuswx2026\.github\.io)$/i;
+  const wait=(f,n=60)=>new Promise(r=>{ let i=0; const t=setInterval(()=>{ i++; let v=null; try{ v=f(); }catch(e){} if(v||i>=n){ clearInterval(t); r(v); } },400); });
+  const tab=p=>{ const b=document.querySelector(`.tabs button[data-pane="${p}"]`); if(b) b.click(); return !!b; };
+  const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function card(u){ let x; try{ x=new URL(u); }catch(e){ return; } if(x.protocol!=="https:"||!OK.test(x.hostname)) return; location.assign(x.href); }   // v470 straight to the link, no card
+  async function brief(id){ id=id||"latest"; tab("briefing");
+    const b=await wait(()=>{ if(!window.BRIEF||!BRIEF.list) return null; const L=BRIEF.list()||[]; if(!L.length) return null; return id==="latest"?L[0]:id.startsWith("team-")?L.find(x=>x.srv&&"team-"+x.id===id):L.find(x=>(x.cat||"").toLowerCase()===id.toLowerCase())||null; },30);
+    if(b) try{ BRIEF.show(b); }catch(e){} }
+  async function radar(q){ tab("overview"); const ok=await wait(()=>window._setRadarFull&&document.getElementById("rmode")); if(!ok) return;
+    window._setRadarFull(true); const md=q.get("mode"); if(/^(mosaic|ptype|hires|vel)$/.test(md||"")){ const b=document.querySelector(`#rmode button[data-m="${md}"]`); if(b) b.click(); }
+    if(q.get("loop")==="1"&&!window._radarLoop){ const p=document.querySelector(".radar .rplaybtn"); if(p) p.click(); }
+    const v=q.get("view"); if(/^(site|state|region|us)$/.test(v||"")) setTimeout(()=>{ try{ window.RADAR_VIEW(v); }catch(e){} },700); }
+  function run(q){ const o=(q.get("open")||"").toLowerCase(); if(!o) return false; window.SDR_CRUMB&&SDR_CRUMB("deeplink "+o);
+    if(o==="radar") radar(q); else if(o==="brief"||o==="briefing") brief(q.get("id")); else if(o==="live"||o==="channel") tab("live");
+    else if(o==="tab"){ const t=q.get("tab"); if(/^(overview|schedule|maps|briefing|live)$/.test(t||"")) tab(t); }
+    else if(o==="link") card(q.get("u")); return true; }
+  window.SDR_DEEPLINK=u=>{ try{ const x=new URL(u,location.href); return run(x.searchParams); }catch(e){ return false; } };
+  const go=()=>{ try{ const q=new URLSearchParams(location.search); if(!q.get("open")) return; const keep=new URLSearchParams(location.search); ["open","mode","view","loop","id","tab","u","t","b"].forEach(k=>keep.delete(k));
+      history.replaceState(history.state,"",location.pathname+(keep.toString()?"?"+keep:"")+location.hash); run(q); }catch(e){} };
+  if(document.readyState==="complete") setTimeout(go,1200); else addEventListener("load",()=>setTimeout(go,1200));
+  try{ if("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message",e=>{ const d=e.data||{}; if(d.sdr==="open"&&d.url) window.SDR_DEEPLINK(d.url); }); }catch(e){}
+})();
+</script>
+<script>
+/* v469 What's next: a severe-storm area in the days 4-8 outlook at this location shows as a THEN line ("Tuesday · early look: severe storms possible"),
+   unless the card already talks about storms. Same data and same at-the-site test as the briefing. */
+(function(){ let busy=false;
+  const inR=(x,y,r)=>{ let k=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) k=!k; } return k; };
+  const P=g=>!g?[]:g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];
+  async function run(){ if(busy) return; busy=true; try{ const n=document.getElementById("next"); if(!n||!window.MAPDATA) return; const v=(window.DASH&&DASH.venue&&DASH.venue())||window.__LOC||null; if(!v||v.la==null) return;
+      const D=await MAPDATA(); if(!D||!D.spc48||D.spc48.some(x=>x.failed)) return; let best=null;
+      D.spc48.forEach(x=>(x.features||[]).forEach(f=>{ if(P(f.geometry).some(p=>inR(+v.lo,+v.la,p[0]))&&(!best||(f._p||15)>best.p||((f._p||15)===best.p&&x.day<best.day))) best={p:f._p||15,day:x.day,date:f._date}; }));
+      n.querySelectorAll(".nx48").forEach(e=>e.remove()); if(!best) return;
+      const txt=((document.getElementById("nx-h")||{}).textContent+" "+[...n.querySelectorAll("li")].map(l=>l.textContent).join(" ")).toLowerCase(); if(/storm|thunder|severe/.test(txt)) return;
+      let t=new Date(); if(best.date) t=new Date(best.date+"T12:00:00"); else t.setDate(t.getDate()+best.day-1); if(+t<Date.now()-864e5) return;
+      const day=t.toLocaleDateString("en-US",{weekday:"long"}), dd=t.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+      let ul=document.getElementById("nx-notes"); if(!ul){ const p=document.getElementById("nx-p"); if(!p) return; ul=document.createElement("ul"); ul.id="nx-notes"; ul.className="nxnotes"; p.insertAdjacentElement("afterend",ul); }
+      ul.insertAdjacentHTML("beforeend",`<li class="nx48 headsup"><b>${day} ${dd}</b>early look: severe storms possible</li>`); ul.hidden=false;
+    }catch(e){} finally{ busy=false; } }
+  addEventListener("sdr-next",()=>setTimeout(run,300)); setTimeout(run,9000); setInterval(run,10*60e3); })();
 </script>
 </body></html>

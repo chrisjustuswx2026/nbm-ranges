@@ -10,6 +10,11 @@ self.addEventListener("notificationclick", e => {
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const here = all.find(c => c.url.indexOf(self.registration.scope) === 0) || all[0];
+    // v468 a push can carry a deep link (data.url): this site's pages open it; any other site goes through the page's link card
+    if (data.url) { let url = self.registration.scope;
+      try { const u = new URL(data.url, self.registration.scope); url = u.origin === self.location.origin ? u.href : self.registration.scope + "?open=link&u=" + encodeURIComponent(u.href) + (data.title ? "&t=" + encodeURIComponent(data.title) : ""); } catch (x) {}
+      if (here) { try { await here.focus(); } catch (x) {} here.postMessage({ sdr: "open", url }); return; }
+      await self.clients.openWindow(url); return; }
     if (here) { try { await here.focus(); } catch (x) {} here.postMessage({ sdr: "open", pane: data.pane || "overview", target: data.target || "" }); return; }
     // v331: carry "what to open" through a cold start (the page reads ?go= and opens that briefing or report)
     const go = /^#sdrgo-/.test(data.target || "") ? "?go=" + data.target.slice(7) : "";
@@ -22,6 +27,6 @@ self.addEventListener("notificationclick", e => {
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "SDR Weather Intelligence", {
-    body: d.body || "", icon: "./icons/icon-192.png", badge: "./icons/badge-96.png", tag: d.tag || "sdr", renotify: true, data: { pane: d.pane || "overview" }
+    body: d.body || "", icon: "./icons/icon-192.png", badge: "./icons/badge-96.png", tag: d.tag || "sdr", renotify: true, data: { pane: d.pane || "overview", url: d.url || "", title: d.title || "" }
   }));
 });

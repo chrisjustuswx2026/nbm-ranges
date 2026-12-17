@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="472";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="473";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -14392,4 +14392,17 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
   b.innerHTML='<span>Hide my location<small>Takes your dot, name and rings off the map. Good for recording or sharing your screen.</small></span><i></i>';
   b.onclick=()=>window.SDR_NOLOC_SET&&SDR_NOLOC_SET(!window.SDR_NOLOC,true); s.insertAdjacentElement("afterend",b); },250); })();
 </script>
+<style id="hdr473">/* v473: desktop header never overlaps. Tabs tighten on narrower windows instead of sliding under the logo. */
+@media (min-width:900px){
+  header.top>.brand{flex:0 0 auto}
+  header.top nav.tabs{justify-content:safe center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:1 1 0;min-width:0}
+  header.top nav.tabs::-webkit-scrollbar{display:none}
+  header.top nav.tabs button{flex:0 0 auto;white-space:nowrap}
+  header.top .venue{flex:0 1 auto;min-width:0}
+  header.top .venue span{max-width:min(240px,22vw)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header.top>.bolt,header.top>.livepill{flex:0 0 auto}
+}
+@media (min-width:900px) and (max-width:1366px){ header.top nav.tabs button{padding:8px 9px;gap:5px;letter-spacing:.05em} }
+@media (min-width:900px) and (max-width:1200px){ header.top nav.tabs button svg{display:none} header.top nav.tabs button{padding:8px 8px} }
+</style>
 </body></html>

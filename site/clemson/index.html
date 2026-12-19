@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="474";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="476";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -3804,8 +3804,10 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   window.OBS_WET_CHECK=async function(){ if(Date.now()-_owAt<9*60000) return; _owAt=Date.now(); try{ const st=(window.NWS_STATIONS&&NWS_STATIONS.features||[]).filter(f=>{ const c=f.geometry&&f.geometry.coordinates; if(!c) return false; const d=Math.hypot((c[1]-SITE.lat)*69,(c[0]-SITE.lon)*69*Math.cos(SITE.lat*Math.PI/180)); f._mi=d; return d<=35; }).slice(0,6);
       const hits=[], clr=[]; await Promise.all(st.map(async f=>{ try{ const o=await (await fetch(f.id+"/observations/latest",{headers:{Accept:"application/geo+json"}})).json(); const p=o.properties||{}; const age=(Date.now()-new Date(p.timestamp))/60000; if(age>75) return;
         const mm=p.precipitationLastHour&&p.precipitationLastHour.value; const txt=String(p.textDescription||""); const wx=/rain|drizzle|shower|thunder|snow|sleet|ice/i.test(txt);
-        if((mm!=null&&mm>0.2)||wx) hits.push({name:f.properties&&f.properties.name||f.id.split("/").pop(),mi:Math.round(f._mi),txt,mm}); else if(/^(clear|fair|sunny|mostly clear|mostly sunny)\b/i.test(txt.trim())) clr.push(1); }catch(e){} }));
-      window.OBS_WET={wet:hits.length>0,hits,checked:st.length,clear:clr.length,at:Date.now()}; }catch(e){} };
+        if((mm!=null&&mm>0.2)||wx) hits.push({name:f.properties&&f.properties.name||f.id.split("/").pop(),mi:Math.round(f._mi),txt,mm,meas:mm!=null&&mm>0.2}); else if(/^(clear|fair|sunny|mostly clear|mostly sunny)\b/i.test(txt.trim())) clr.push(1); }catch(e){} }));
+      /* v476: one station saying "rain" with nothing in its gauge can be a stuck sensor (Greenville Downtown reported light rain for hours under a clear sky, Dec 18). Trust a report only if rain was measured, or a second station agrees. */
+      const txtOnly=hits.filter(h=>!h.meas), good=hits.filter(h=>h.meas||txtOnly.length>=2), bad=hits.filter(h=>good.indexOf(h)<0);
+      window.OBS_WET={wet:good.length>0,hits:good,suspect:bad,checked:st.length,clear:clr.length,at:Date.now()}; }catch(e){} };
   setInterval(()=>window.OBS_WET_CHECK&&OBS_WET_CHECK(),10*60000);
   let _rnCv=null, _rnBig=null;   // one pair of canvases, reused every run (phones cap total canvas memory; setting the size clears them)
   async function radarNear(){ try{ if(window.OBS_WET_CHECK) await OBS_WET_CHECK();

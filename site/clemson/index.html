@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="477";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="478";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -5093,7 +5093,11 @@ window.CHANNEL = { youtubeChannelId: "", youtubeVideoId: "0kJsmlz95V0" };
     const start=()=>{ const u=window.__SDR_URL||url; live.innerHTML=IF(u)+btn; /* always muted on open: phones only autoplay muted, so sound-on here could leave it paused */ const b=live.querySelector(".chsnd"); if(b) b.onclick=()=>{ live.innerHTML=IF((window.__SDR_URL||url).replace("&mute=1","")); try{ sessionStorage.setItem("sdr-sound","1"); }catch(e){} }; };
     const stop=()=>{ live.innerHTML=`<div style="position:absolute;inset:0;background:#000"></div>`+btn; };
     let shown=null; const vis=()=>{ const r=live.getBoundingClientRect(); return live.offsetParent!==null&&r.width>0&&r.height>0&&document.visibilityState==="visible"; };
-    const check=()=>{ const v=vis(); if(v===shown) return; shown=v; v?start():stop(); };
+    /* v478 the player was rebuilt (and so muted again) whenever the page looked hidden for even a moment; now it only stops after 45 s out of view, and a computer that chose sound gets sound back */
+    let offT=null; const start0=start, start1=()=>{ window.SDR_CRUMB&&SDR_CRUMB("live player start"); if(sound()&&innerWidth>=960){ live.innerHTML=IF((window.__SDR_URL||url).replace("&mute=1","")); } else start0(); };
+    const check=()=>{ const v=vis(); if(v===shown){ if(v&&offT){ clearTimeout(offT); offT=null; } return; }
+      if(!v){ if(shown&&!offT) offT=setTimeout(()=>{ offT=null; if(!vis()){ shown=false; window.SDR_CRUMB&&SDR_CRUMB("live player stop"); stop(); } },45000); else if(shown===null){ shown=false; stop(); } return; }
+      if(offT){ clearTimeout(offT); offT=null; } shown=true; start1(); };
     try{ new IntersectionObserver(check,{threshold:0}).observe(live); }catch(e){} document.addEventListener("visibilitychange",check); setInterval(check,1500); setTimeout(check,300); }
 })();
 </script>

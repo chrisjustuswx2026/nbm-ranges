@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="479";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="481";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -5934,15 +5934,17 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
     // v72 "your area" = the site or within 25 miles of it (a level 1 just short of the stadium still counts)
     const AREA_MI=25, mi0=(x,y)=>{ const t=Math.PI/180, q=Math.sin((y-s.la)*t/2)**2+Math.cos(s.la*t)*Math.cos(y*t)*Math.sin((x-s.lo)*t/2)**2; return 7918*Math.asin(Math.sqrt(q)); };
     const inArea=g=>at(g,s)||polys(g).some(p=>p[0].some(([x,y])=>mi0(x,y)<=AREA_MI));
+    /* v481: the date an outlook file is valid for (its own start time), so a reissue or the morning switchover keeps the same key */
+    const VD=f=>{ const p=((f||[])[0]||{}).properties||{}, m=String(p.START_TIME||p.VALID_ISO||p.VALID||"").match(/^(\d{4})-?(\d{2})-?(\d{2})/); return m?`${m[1]}-${m[2]}-${m[3]}`:""; };
     (D.spc||[]).forEach((f,d)=>{ let best=null; (f||[]).forEach(x=>{ const L=(x.properties||{}).LABEL; if(LV[L]&&inArea(x.geometry)&&(!best||LV[L][0]>LV[best][0])) best=L; });
-      const t=new Date(); t.setDate(t.getDate()+d); out.push({k:"spc"+d, v:best||"none", day:t, kind:"spc"}); });
+      const t=new Date(); t.setDate(t.getDate()+d); out.push({k:"spc"+d, v:best||"none", day:t, kind:"spc", vd:VD(f)}); });
     // v65 regional: the highest severe risk anywhere in the client's footprint, each day (raised / lowered / ended across the region)
     const FPS=SDR_FPS();
     const stF=((window.GEO_STATES||{}).features||[]).filter(f=>FPS.includes((f.properties||{}).st));
     const cen=f=>{ let a=0,b=0,n=0; polys(f.geometry).forEach(p=>p[0].forEach(([x,y])=>{a+=x;b+=y;n++;})); return n?[a/n,b/n]:null; }, CEN=stF.map(cen).filter(Boolean);
     const inFP=g=>polys(g).some(p=>p[0].some(([x,y])=>stF.some(f=>polys(f.geometry).some(q=>inRing(x,y,q[0]))))) || CEN.some(([x,y])=>polys(g).some(p=>inRing(x,y,p[0])));
     (D.spc||[]).forEach((f,d)=>{ let mx=0; (f||[]).forEach(x=>{ const L=(x.properties||{}).LABEL; if(LV[L]&&LV[L][0]>mx&&inFP(x.geometry)) mx=LV[L][0]; });
-      const t=new Date(); t.setDate(t.getDate()+d); out.push({k:"rspc"+d, v:String(mx), kind:"rspc", day:t, lvl:mx}); });
+      const t=new Date(); t.setDate(t.getDate()+d); out.push({k:"rspc"+d, v:String(mx), kind:"rspc", day:t, lvl:mx, vd:VD(f)}); });
     const P=D.priority||{};
     // v82 "storms organizing" areas (never labeled with the government name): covers the site or within 25 miles
     const mdNear=g=>at(g,s)||polys(g).some(p=>p[0].some(([x,y])=>Math.hypot((x-s.lo)*Math.cos(s.la*Math.PI/180),y-s.la)*69<=25));
@@ -5975,11 +5977,11 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
     // a) regional severe risk, state by state (replaces the single Southeast-wide check)
     for(let i=out.length-1;i>=0;i--) if(out[i].kind==="rspc") out.splice(i,1);
     (D.spc||[]).forEach((f,d)=>{ const t=new Date(); t.setDate(t.getDate()+d); const dm={}, m=perState(f,x=>{ const L=(x.properties||{}).LABEL; return LV[L]?LV[L][0]:0; },dm);
-      out.push({k:"rst2-spc"+d, v:JSON.stringify(m), kind:"rst", prod:"spc", day:t, d, m, dm}); });
+      out.push({k:"rst2-spc"+d, v:JSON.stringify(m), kind:"rst", prod:"spc", day:t, d, m, dm, vd:VD(f)}); });
     // b) flooding rain risk (WPC excessive rainfall) days 1-4: at the site, and state by state for the region (level 2+)
     (D.ero||[]).forEach((f,d)=>{ if(f==null) return; const t=new Date(); t.setDate(t.getDate()+d); let here=0; (f||[]).forEach(x=>{ if(inArea(x.geometry)) here=Math.max(here,x._lvl); });
-      out.push({k:"ero"+d, v:String(here), kind:"ero", day:t, d, lvl:here});
-      const dm={}, m=perState(f,x=>x._lvl,dm); out.push({k:"rst2-ero"+d, v:JSON.stringify(m), kind:"rst", prod:"ero", day:t, d, m, dm}); });
+      out.push({k:"ero"+d, v:String(here), kind:"ero", day:t, d, lvl:here, vd:VD(f)});
+      const dm={}, m=perState(f,x=>x._lvl,dm); out.push({k:"rst2-ero"+d, v:JSON.stringify(m), kind:"rst", prod:"ero", day:t, d, m, dm, vd:VD(f)}); });
     // c) severe risk days 4-8 at the site
     if(D.spc48&&!D.spc48.some(x=>x.failed)){ let best=null; D.spc48.forEach(x=>(x.features||[]).forEach(f=>{ if(at(f.geometry,s)&&(!best||(f._p||15)>best.p||((f._p||15)===best.p&&x.day<best.day))) best={p:f._p||15,day:x.day,date:f._date||""}; }));
       out.push({k:"spc48", v:best?`${best.date||best.day}:${best.p}`:"none", kind:"spc48", best}); }   // v469 keyed by the real date, so the same risk doesn't re-brief as day 7 turns into day 6
@@ -6002,7 +6004,7 @@ window.SITE_LL = window.__LOC?{lat:__LOC.la,lon:__LOC.lo}:(window.SITE_LL || { l
       const hh=HH.slice(0,72).filter(h=>(h.feel||h.temp||0)>=105); out.push({k:"bl-heat", v:hh.length?new Date(hh[0].t).toDateString():"none", kind:"blend", what:"heat", h:hh});
       const _ws=x=>Math.max(x.sr?x.sr[1]||0:0,(x.sr&&x.sr[2]>=10?x.sr[2]/4:0),(x.snowP||0)>=30?x.snowP/4:0,((x.iceP||0)>=30&&x.lo!=null&&x.lo<=33)?x.iceP/5:0), wn=DD.slice(0,5).filter(x=>_ws(x)>0).sort((a,b)=>_ws(b)-_ws(a))[0]; out.push({k:"bl-winter", v:wn?new Date(wn.date).toDateString():"none", kind:"blend", what:"winter", x:wn});
       const gw=DD.slice(0,3).find(x=>(x.gust||0)>=40&&!(x.storm||(x.thunder||0)>=30)); out.push({k:"bl-wind", v:gw?new Date(gw.date).toDateString():"none", kind:"blend", what:"wind", x:gw}); }
-    out.forEach(o=>{ if(o&&o.day&&/^(spc|rspc|rst2-spc|ero|rst2-ero)\d+$/.test(o.k)) o.k=o.k.replace(/\d+$/,"")+"@"+new Date(o.day).toDateString(); });
+    out.forEach(o=>{ if(o&&o.day&&/^(spc|rspc|rst2-spc|ero|rst2-ero)\d+$/.test(o.k)){ if(o.vd){ const [y,mo,da]=o.vd.split("-").map(Number); o.day=new Date(y,mo-1,da,12); o.k=o.k.replace(/\d+$/,"")+"@v"+o.vd; } else o.k=o.k.replace(/\d+$/,"")+"@"+new Date(o.day).toDateString(); } });
     return out; }
 
   // what changed since last time → lines in our voice
@@ -6315,6 +6317,16 @@ const s=v(), pt=[{lo:s.lo,la:s.la,fill:"#F28C28",r:6,label:s.name.split(" · ")[
     let seen={}; try{ seen=JSON.parse(localStorage.getItem(KEY+"-seen")||"{}"); }catch(e){}
     const first=!Object.keys(seen).length; { const n0=LIST.length; LIST=LIST.filter(b=>b.team||!(b.hero&&b.hero.kind==="ero"&&!b.hero.vd)); if(LIST.length!==n0) save(); }   // v479: drop flood briefings written before the day fix
     if(!seen["v479"]){ Object.keys(seen).forEach(k=>{ if(/^ero@/.test(k)) delete seen[k]; }); seen["v479"]=1; }   // v479: flood risks saved under the wrong day are checked again
+    /* v481: an outlook only briefs (and pushes) when its level for that date goes higher than the highest already sent.
+       A reissue at the same level, a lower one, or a file that comes back after a gap stays quiet. Keys carry the
+       outlook's own valid date (@v…), seeded quietly the first time. */
+    { const LN=x=>{ if(x==null||x==="none") return 0; const n=+x; return isFinite(n)?n:({TSTM:0,MRGL:1,SLGT:2,ENH:3,MDT:4,HIGH:5}[x]||0); };
+      const OK=t=>/@v\d{4}-/.test(t.k);
+      T.forEach(t=>{ if(!OK(t)) return; const old=seen[t.k]; if(old===undefined) return;
+        if(t.kind==="rst"){ let o={}; try{ o=JSON.parse(old)||{}; }catch(e){} const mx=Object.assign({},o); let up=false; Object.keys(t.m||{}).forEach(st=>{ if((t.m[st]||0)>(o[st]||0)) up=true; mx[st]=Math.max(o[st]||0,t.m[st]||0); }); t.v=up?JSON.stringify(mx):old; }
+        else if(LN(t.v)<=LN(old)) t.v=old; });
+      if(!seen["v481"]){ T.forEach(t=>{ if(OK(t)) seen[t.k]=t.v; }); seen["v481"]=1; }
+      const cut=Date.now()-3*864e5; Object.keys(seen).forEach(k=>{ const m=k.match(/@v(\d{4})-(\d{2})-(\d{2})$/); if(m&&new Date(+m[1],+m[2]-1,+m[3]).getTime()<cut) delete seen[k]; }); }
     if(!seen["v400"]){ T.forEach(t=>{ if(/@/.test(t.k)) seen[t.k]=t.v; }); seen["v400"]=1; }
     const changed=T.filter(t=>seen[t.k]!==t.v && !(t.v==="none"&&seen[t.k]===undefined) && !(t.kind==="cpc"&&t.v==="normal"&&seen[t.k]===undefined)&&!((t.v==="0"||t.v==="{}"||t.v==="none")&&seen[t.k]===undefined)).filter(t=>!(t.kind==="cpc"&&seen[t.k]!==undefined&&String(seen[t.k]).split(":")[0]===String(t.v).split(":")[0]&&(Date.now()-(+seen["cpc@"]||0))<2*864e5)).map(t=>Object.assign({prev:seen[t.k]},t));
     if(changed.some(c=>c.kind==="cpc")) seen["cpc@"]=Date.now();
@@ -14124,7 +14136,7 @@ html body .radar.rfull>.rtools .ovbar{flex-wrap:wrap!important;white-space:norma
 </style>
 <script>
 /* v426: never re-measure the map more than twice a second (the full-screen view on iPhone can report many small size changes) */
-(function(){ const go=()=>{ const m=window.SDR_RMAP; if(!m||m._v426) return setTimeout(go,1000); m._v426=1; const inv=m.invalidateSize.bind(m); let last=0, t=null;
+(function(){ const go=()=>{ const m=window.SDR_RMAP; if(!m||m._v426) return setTimeout(go,1000); m._v426=1; const inv=o=>L.Map.prototype.invalidateSize.call(m,o); /* v479: through the prototype, so the hidden-map guard applies */ let last=0, t=null;
   m.invalidateSize=function(o){ const now=Date.now(); if(now-last>=500){ last=now; return inv(o); } clearTimeout(t); t=setTimeout(()=>{ last=Date.now(); inv(o); },500-(now-last)); return m; }; };
   go(); })();
 </script>
@@ -14435,5 +14447,13 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
 </style>
 <script>/* v477 serverPush switch, read from channel.json */
 (function(){ try{ fetch((location.pathname.split("/").length>2?"../":"./")+"channel.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ window.SDR_SERVER_PUSH=!!(j&&j.serverPush); }).catch(()=>{}); }catch(e){} })();
+</script>
+<script>
+/* v479: a map hidden behind another tab (briefing, schedule) has no size. Leaflet's resize handler then shifted the
+   home radar's camera by half the map, and the size check put it back without panning, so the radar came back
+   ~60 mi southeast (Greenville to Columbia) until a restart. A hidden map now keeps its size and view. */
+(function(){ const fix=()=>{ if(!window.L||!L.Map||L.Map.prototype._sdr479) return !!(window.L&&L.Map);
+    const f=L.Map.prototype.invalidateSize; L.Map.prototype.invalidateSize=function(o){ const c=this._container; if(c&&(!c.clientWidth||!c.clientHeight)) return this; return f.call(this,o); }; L.Map.prototype._sdr479=1; return true; };
+  if(!fix()){ const t=setInterval(()=>{ if(fix()) clearInterval(t); },200); setTimeout(()=>clearInterval(t),20000); } })();
 </script>
 </body></html>

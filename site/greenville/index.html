@@ -4111,7 +4111,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   function render(a){
     const now = Date.now();
     // the line under the call
-    line.textContent = "LIGHTNING · " + (!L.connected && !L.strikes.length ? "feed not connected" :
+    line.textContent = "LIGHTNING · " + (!L.connected && !L.strikes.length ? "feed not connected" : window.__LOC ? "tracked at your own sites only for now" /* v482: the feed answers for the dashboard's site, not a place being viewed */ :
       a.near ? `nearest ${a.near.d.toFixed(0)} mi ${a.near.b} · ${hhmm(new Date(a.near.t))}` : "none within 30 mi in the last 30 min");
     line.hidden = !L.connected && !L.strikes.length;   // v148: nothing to say until the feed is connected
     const call = $("call");

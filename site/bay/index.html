@@ -56,7 +56,7 @@ window.SDR_ACOVER=function(a){ try{ const g=a&&a.geometry; if(!g) return true; c
 <meta name="robots" content="noindex,nofollow">
 <script>
 // v54 location switch: ?place=lat,lon,Name,ST views the whole dashboard for another spot (travel, away games)
-(function(){ try{ const q=new URLSearchParams(location.search).get("place"); if(!q) return; const [la,lo,name,st]=q.split(","); if(isFinite(+la)&&isFinite(+lo)) window.__LOC={la:+la,lo:+lo,name:decodeURIComponent(name||"Selected location"),st:(st||"").toUpperCase()}; }catch(e){} })();
+(function(){ try{ const q=new URLSearchParams(location.search).get("place"); if(!q) return; const [la,lo,name,st]=q.split(","); if(isFinite(+la)&&isFinite(+lo)) window.__LOC={la:+la,lo:+lo,name:(function(){ var n="Selected location"; try{ n=decodeURIComponent(name||n); }catch(e){} n=String(n).replace(/[<>"'`\\&]/g,"").trim().slice(0,60); return n||"Selected location"; })(),st:String(st||"").replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase()}; }catch(e){} })();
 window.goPlace=function(la,lo,name,st){ const u=new URL(location.href); u.searchParams.set("place",[(+la).toFixed(4),(+lo).toFixed(4),encodeURIComponent(name),st||""].join(",")); location.href=u.toString(); };
 window.goHome=function(){ const u=new URL(location.href); u.searchParams.delete("place"); location.href=u.toString(); };
 </script>
@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="478";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="479";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;

@@ -40,7 +40,12 @@ FILL_JS = (
 NEAR = ".filter(function(c){ return Math.abs(c[1]-SDR_PLACE.la)<1&&Math.abs(c[2]-SDR_PLACE.lo)<1.2; })"
 
 # (find, replace, how many times it must appear in the Greenville page)
+# His ?place= parser must be the clean one (the name loses < > " ' ` \\ &, the state keeps letters), as on every
+# dashboard: checked, not changed.
+CLEAN_PLACE = "n=String(n).replace(/[<>\"'`\\\\&]/g,\"\").trim().slice(0,60)"
+
 EDITS = [
+    (CLEAN_PLACE, CLEAN_PLACE, 1),
     ("// v54 location switch", PLACE_JS + "// v54 location switch", 1),
     ("<title>Greenville County · SDR Weather Intelligence</title>", "<title>Any location · SDR Weather Intelligence</title>", 1),
     ('<span class="dot"></span><span>Greenville County, SC</span>', '<span class="dot"></span><span id="sdrplace-h">Greenville, SC</span>', 1),

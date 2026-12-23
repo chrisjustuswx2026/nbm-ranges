@@ -14537,4 +14537,21 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
     const f=L.Map.prototype.invalidateSize; L.Map.prototype.invalidateSize=function(o){ const c=this._container; if(c&&(!c.clientWidth||!c.clientHeight)) return this; return f.call(this,o); }; L.Map.prototype._sdr479=1; return true; };
   if(!fix()){ const t=setInterval(()=>{ if(fix()) clearInterval(t); },200); setTimeout(()=>clearInterval(t),20000); } })();
 </script>
+<script>
+/* v482: lightning across the whole radar, from the server's nationwide cache. When the app provides
+   LTG.national([west,south,east,north]) → [{lat,lon,time}], the radar shows every strike of the last 30 minutes in view,
+   refreshed every 15 seconds while it's on screen. Strikes within 50 mi of the site stay the ⚡ markers; only the
+   10 and 30 mi rings decide HEADS UP / TAKE ACTION. Drawn on one canvas so thousands of strikes stay light on phones. */
+(function(){ const go=()=>{ const m=window.SDR_RMAP||document._rmap, L2=window.LTG; if(!window.L||!m||!L2||!window.DASH) return setTimeout(go,1500);
+    const R=L.canvas({padding:.2}), lay=L.layerGroup().addTo(m); let busy=false, last=0;
+    const mi=(a,b,c,d)=>{ const t=Math.PI/180, h=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2; return 7917.6*Math.asin(Math.sqrt(h)); };
+    const tick=async(force)=>{ if(typeof L2.national!=="function"||busy||document.hidden) return; const c=m.getContainer(); if(!c||!c.clientWidth||!c.clientHeight) return; if(!force&&Date.now()-last<14000) return;
+      busy=true; last=Date.now(); try{ const b=m.getBounds(), r=await L2.national([b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]);
+        if(Array.isArray(r)){ const now=Date.now(), v=DASH.venue()||{}; lay.clearLayers();
+          r.slice(0,6000).forEach(s=>{ const t=+new Date(s.time||s.t), age=(now-t)/60000; if(!(age>=0&&age<30)||!isFinite(+s.lat)||!isFinite(+s.lon)) return; if(v.la!=null&&mi(v.la,v.lo,+s.lat,+s.lon)<=50) return;
+            lay.addLayer(L.circleMarker([+s.lat,+s.lon],{renderer:R,radius:(age<5?3.2:2.4)*(m.getZoom()<6?.6:m.getZoom()<8?.8:1),stroke:false,fillColor:age<5?"#FFF3A0":age<15?"#FFD23F":"#E8A33A",fillOpacity:age<5?.95:age<15?.8:.55,interactive:false})); }); } }catch(e){}
+      busy=false; };
+    setInterval(()=>tick(false),15000); m.on("moveend",()=>setTimeout(()=>tick(true),300)); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tick(true); }); tick(true); };
+  go(); })();
+</script>
 </body></html>

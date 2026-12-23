@@ -2665,7 +2665,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="482";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="483";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -4136,7 +4136,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const now = Date.now();
     // the line under the call
     line.textContent = "LIGHTNING · " + (!L.connected && !L.strikes.length ? "feed not connected" : window.__LOC ? "tracked at your own sites only for now" /* v482: the feed answers for the dashboard's site, not a place being viewed */ :
-      a.near ? `nearest ${a.near.d.toFixed(0)} mi ${a.near.b} · ${hhmm(new Date(a.near.t))}` : "none within 30 mi in the last 30 min");
+      a.near && a.near.d <= 30 ? `nearest ${a.near.d.toFixed(0)} mi ${a.near.b} · ${hhmm(new Date(a.near.t))}` : "none within 30 mi in the last 30 min" /* v483: only the 10 and 30 mi rings matter */);
     line.hidden = !L.connected && !L.strikes.length;   // v148: nothing to say until the feed is connected
     const call = $("call");
     window._ltgHold=!!a.hold;
@@ -12963,6 +12963,9 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
   var lastTry=0;
   function follow(user){ if(Date.now()-lastTry<60e3&&!user) return; lastTry=Date.now(); if(user){ geoMsg="Finding you…"; paint(); }
     fix().then(function(f){ return nearest(f.la,f.lo).then(function(n){ var name=n?n.n:"Current location", st=n?n.st:""; sv(FOL,1); geoMsg="";
+        /* v483: within 30 mi of the home site, following shows the home site itself */
+        var hb=LOC?window.SDR_HOMEBASE:(window.DASH&&DASH.venue&&DASH.venue()), nearHome=hb&&hb.la!=null&&km(hb.la,hb.lo,f.la,f.lo)<=48;
+        if(nearHome){ geoMsg=""; if(LOC) window.goHome(); else paint(); return; }
         var moved=!LOC||km(LOC.la,LOC.lo,f.la,f.lo)>8||(n&&LOC.name!==n.n&&km(LOC.la,LOC.lo,f.la,f.lo)>3);
         if(moved){ sv("sdr-follow-at",{la:f.la,lo:f.lo,n:name,st:st}); window.goPlace(f.la,f.lo,name,st); } else paint(); }); })
     .catch(function(e){ if(e&&e.code===1){ sv(FOL,0); geoMsg="Location is turned off for this site. Turn it on in your phone's settings, then tap again."; } else if(user) geoMsg="Couldn't find you just now. Try again in a moment."; paint(); }); }
@@ -13006,6 +13009,9 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
   function start(){ paint(); bar(); var v=document.getElementById("venue"); if(v) v.addEventListener("click",function(){ setTimeout(paint,0); });
     // leaving the followed place by hand (Back to your location) stops the following
     var back=document.querySelector(".locbar a[onclick]"); if(back) back.addEventListener("click",function(){ sv(FOL,0); },true);
+    /* v483: on the shared Greenville dashboard, people across the region open to where they are, the first time and
+       from then on, until they pick Home or another place. Anyone within 30 mi stays on Greenville County. */
+    if(ld(FOL,null)===null&&!LOC&&/\/greenville\//.test(location.pathname)){ sv(FOL,1); }
     if(following()){ setTimeout(function(){ follow(false); },1200); document.addEventListener("visibilitychange",function(){ if(!document.hidden&&following()) follow(false); }); } }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(start,400); }); else setTimeout(start,400);
   window.SDR_LOCS={list:list,add:add,follow:follow,following:following};

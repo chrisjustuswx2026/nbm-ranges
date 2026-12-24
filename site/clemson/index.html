@@ -4582,7 +4582,7 @@ window.STRIPS = (function(){
       </div></div>`; };
   const lv = c => c>=3?"g":c===2?"o":"r";
   const seg = c => `<span class="agree ${lv(c)}">${[1,2,3,4,5].map(i=>`<i class="${i<=c?"on":""}"></i>`).join("")}</span>`;
-  const stat = (lab,val,unit,cls) => val==null||val===""?"":`<div class="st ${cls||""}${lab==="WIND"?" wide":""}${lab==="SKY"?" sky":""}"${({WIND:' data-chart="wind"',GUSTS:' data-chart="gust"',HIGH:' data-chart="temp"',LOW:' data-chart="temp"',"FEELS LIKE":' data-chart="feel"',SKY:' data-chart="sky"',RAIN:' data-chart="rain"',THUNDER:' data-chart="storm"',SNOW:' data-chart="snow"',ICE:' data-chart="ice"'})[lab]||""}><small>${lab}</small><b>${val}${unit?`<em>${unit}</em>`:""}</b></div>`;
+  const stat = (lab,val,unit,cls) => val==null||val===""?"":`<div class="st ${cls||""}${lab==="WIND"?" wide":""}${lab==="SKY"?" sky":""}"${({WIND:' data-chart="wind"',GUSTS:' data-chart="gust"',HIGH:' data-chart="temp"',LOW:' data-chart="temp"',"FEELS LIKE":' data-chart="feel"',SKY:' data-chart="sky"',RAIN:' data-chart="rain"',"RAIN / SNOW":' data-chart="rain"',THUNDER:' data-chart="storm"',SNOW:' data-chart="snow"',ICE:' data-chart="ice"'})[lab]||""}><small>${lab}</small><b>${val}${unit?`<em>${unit}</em>`:""}</b></div>`;
   // v101 hour-by-hour for an opened day: a one-line "when" for rain, and charts (rain / temperature / wind / thunder) that open only when a number is tapped.
   const hoursOf=x=>{ const day=new Date(x.date||Date.now()).toDateString(); return (HOURS||[]).filter(h=>new Date(h.t).toDateString()===day); };
   // v109: feels-like (daytime extreme) and sky cover (daytime average) for the opened day, from the hourly forecast

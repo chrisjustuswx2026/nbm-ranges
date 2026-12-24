@@ -55,6 +55,9 @@ window.SDR_ACOVER=function(a){ try{ const g=a&&a.geometry; if(!g) return true; c
 </script>
 <meta name="robots" content="noindex,nofollow">
 <script>
+// v483: someone following their own location opens straight to the last place they were, not Greenville first
+(function(){ try{ if(new URLSearchParams(location.search).get("place")||localStorage.getItem("sdr-follow")!=="1") return; const f=JSON.parse(localStorage.getItem("sdr-follow-at")||"null"); if(!f||!isFinite(+f.la)||!isFinite(+f.lo)) return;
+  const u=new URL(location.href); u.searchParams.set("place",[(+f.la).toFixed(4),(+f.lo).toFixed(4),encodeURIComponent(f.n||"Current location"),f.st||""].join(",")); location.replace(u.toString()); }catch(e){} })();
 // v54 location switch: ?place=lat,lon,Name,ST views the whole dashboard for another spot (travel, away games)
 (function(){ try{ const q=new URLSearchParams(location.search).get("place"); if(!q) return; const [la,lo,name,st]=q.split(","); if(isFinite(+la)&&isFinite(+lo)) window.__LOC={la:+la,lo:+lo,name:decodeURIComponent(name||"Selected location"),st:(st||"").toUpperCase()}; }catch(e){} })();
 window.goPlace=function(la,lo,name,st){ const u=new URL(location.href); u.searchParams.set("place",[(+la).toFixed(4),(+lo).toFixed(4),encodeURIComponent(name),st||""].join(",")); location.href=u.toString(); };
@@ -12980,7 +12983,7 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
     fix().then(function(f){ return nearest(f.la,f.lo).then(function(n){ var name=n?n.n:"Current location", st=n?n.st:""; sv(FOL,1); geoMsg="";
         /* v483: within 30 mi of the home site, following shows the home site itself */
         var hb=LOC?window.SDR_HOMEBASE:(window.DASH&&DASH.venue&&DASH.venue()), nearHome=hb&&hb.la!=null&&km(hb.la,hb.lo,f.la,f.lo)<=48;
-        if(nearHome){ geoMsg=""; if(LOC) window.goHome(); else paint(); return; }
+        if(nearHome){ geoMsg=""; try{ localStorage.removeItem("sdr-follow-at"); }catch(e){} if(LOC) window.goHome(); else paint(); return; }
         var moved=!LOC||km(LOC.la,LOC.lo,f.la,f.lo)>8||(n&&LOC.name!==n.n&&km(LOC.la,LOC.lo,f.la,f.lo)>3);
         if(moved){ sv("sdr-follow-at",{la:f.la,lo:f.lo,n:name,st:st}); window.goPlace(f.la,f.lo,name,st); } else paint(); }); })
     .catch(function(e){ if(e&&e.code===1){ sv(FOL,0); geoMsg="Location is turned off for this site. Turn it on in your phone's settings, then tap again."; } else if(user) geoMsg="Couldn't find you just now. Try again in a moment."; paint(); }); }

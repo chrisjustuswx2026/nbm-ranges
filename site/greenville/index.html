@@ -12900,9 +12900,6 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
   var lastTry=0;
   function follow(user){ if(Date.now()-lastTry<60e3&&!user) return; lastTry=Date.now(); if(user){ geoMsg="Finding you…"; paint(); }
     fix().then(function(f){ return nearest(f.la,f.lo).then(function(n){ var name=n?n.n:"Current location", st=n?n.st:""; sv(FOL,1); geoMsg="";
-        /* v483: within 30 mi of the home site, following shows the home site itself */
-        var hb=LOC?window.SDR_HOMEBASE:(window.DASH&&DASH.venue&&DASH.venue()), nearHome=hb&&hb.la!=null&&km(hb.la,hb.lo,f.la,f.lo)<=48;
-        if(nearHome){ geoMsg=""; try{ localStorage.removeItem("sdr-follow-at"); }catch(e){} if(LOC) window.goHome(); else paint(); return; }
         var moved=!LOC||km(LOC.la,LOC.lo,f.la,f.lo)>8||(n&&LOC.name!==n.n&&km(LOC.la,LOC.lo,f.la,f.lo)>3);
         if(moved){ sv("sdr-follow-at",{la:f.la,lo:f.lo,n:name,st:st}); window.goPlace(f.la,f.lo,name,st); } else paint(); }); })
     .catch(function(e){ if(e&&e.code===1){ sv(FOL,0); geoMsg="Location is turned off for this site. Turn it on in your phone's settings, then tap again."; } else if(user) geoMsg="Couldn't find you just now. Try again in a moment."; paint(); }); }
@@ -12947,7 +12944,7 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
     // leaving the followed place by hand (Back to your location) stops the following
     var back=document.querySelector(".locbar a[onclick]"); if(back) back.addEventListener("click",function(){ sv(FOL,0); },true);
     /* v483: on the shared Greenville dashboard, people across the region open to where they are, the first time and
-       from then on, until they pick Home or another place. Anyone within 30 mi stays on Greenville County. */
+       from then on, until they pick Home or another place: Spartanburg shows Spartanburg, Myrtle Beach shows Myrtle Beach. */
     if(ld(FOL,null)===null&&!LOC&&/\/greenville\//.test(location.pathname)){ sv(FOL,1); }
     if(following()){ setTimeout(function(){ follow(false); },1200); document.addEventListener("visibilitychange",function(){ if(!document.hidden&&following()) follow(false); }); } }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(start,400); }); else setTimeout(start,400);

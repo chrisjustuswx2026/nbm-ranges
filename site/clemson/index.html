@@ -7677,11 +7677,13 @@ window.SDR_GL=(function(){
   async function notify(kind, title, body, pane, target, tag, url){
     if (!can || Notification.permission !== "granted") return false;
     /* v477 one source of pushes: once the server sends them (channel.json "serverPush": true), this page stops making its own, so a phone gets the same alerts open or closed and never twice */
-    if (kind !== "test" && kind !== "hello" && window.SDR_SERVER_PUSH) return false;
+    if (kind !== "test" && kind !== "hello" && window.SDR_SERVER_PUSH === true) return false;
     // v135: the client's Settings decide which kinds they get (tests always go through)
     if (kind !== "test" && kind !== "hello") { let P = {}; try { P = window.SDR_PREFS ? SDR_PREFS() : {}; } catch (e) {}
       const k = kind === "brief" ? "brief" : kind === "daily" ? "daily" : kind === "sched" ? "sched" : kind === "alert" ? (/^ab-/.test(String(tag||"")) ? "adv" : "lsr") : /^🔴/.test(title) ? "action" : "headsup";
-      if (P[k] === false) return false; }
+      if (P[k] === false) return false;
+      /* v484 the server may send only some kinds (channel.json "serverPush": ["adv","headsup","action"], the Settings names): the page leaves those to it and keeps the rest, so one statement is never two pushes */
+      if (Array.isArray(window.SDR_SERVER_PUSH) && window.SDR_SERVER_PUSH.includes(k)) return false; }
     if (kind === "daily") { try { const t = String(body||""), key = ((t.match(/\d+/g)||[]).slice(0,4).join("-") + "|" + (t.match(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/gi)||[]).slice(0,3).join("").toLowerCase()), k2 = key.length > 3 ? key : t.toLowerCase().replace(/[^a-z]/g,"").slice(0,60);
         let last = null; try { last = JSON.parse(localStorage.getItem("sdr-daystory")||"null"); } catch (e) {}
         if (last && last.k === k2 && Date.now() - last.t < 20*3600e3) return false; localStorage.setItem("sdr-daystory", JSON.stringify({k:k2,t:Date.now()})); } catch (e) {} }
@@ -14637,7 +14639,7 @@ window.SDR_STREET=(function(){ if(window.SDR_GL) return null;
 @media (min-width:900px) and (max-width:1200px){ header.top nav.tabs button svg{display:none} header.top nav.tabs button{padding:8px 8px} }
 </style>
 <script>/* v477 serverPush switch, read from channel.json */
-(function(){ try{ fetch((location.pathname.split("/").length>2?"../":"./")+"channel.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ window.SDR_SERVER_PUSH=!!(j&&j.serverPush); }).catch(()=>{}); }catch(e){} })();
+(function(){ try{ fetch((location.pathname.split("/").length>2?"../":"./")+"channel.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ const s=j&&j.serverPush; window.SDR_SERVER_PUSH=s===true?true:Array.isArray(s)?s.map(String):false; }).catch(()=>{}); }catch(e){} })();
 </script>
 <script>
 /* v479: a map hidden behind another tab (briefing, schedule) has no size. Leaflet's resize handler then shifted the

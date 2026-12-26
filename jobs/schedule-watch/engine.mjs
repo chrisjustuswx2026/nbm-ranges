@@ -70,10 +70,9 @@ export function decide(e,R,n,now,mode,send){ _setNow(now); const s=+new Date(e.s
       if(!C.length) delete n.pend; else { const urgent=(R.th&&R.pop>=50&&!n.th)||(R.lv===2&&n.lv<2&&s-now<6*3600e3);
         if(!urgent){ if(!n.pend||Math.abs(n.pend.pop-R.pop)>=20||n.pend.lv!==R.lv){ n.pend={pop:R.pop,lv:R.lv,t:now}; return; } if(now-n.pend.t<40*60e3) return; } delete n.pend; }
       if(C.length){ C.sort((x,y)=>y.w-x.w); const top=C[0]; const more=C.slice(1).map(c=>c.t.replace(/^\S+ [^:]+: /,"")).join(", "); sent(top.t,top.b+(more?` Also ${more}.`:"")); ALLST.forEach(d=>{ if(dl<=d) n.ms[d]=1; }); return; } }
-    // 2) "only changes": the day before, only if it isn't all clear
-    // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off)
+    // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off), in every mode but off
     const ST=stepsOf(e);
-    // 3) "every step": day 10, 7, 4, 1 and the morning of
+    // 3) each check-in says "Looking good" or the heads-up as it stands, changed or not; then a note the morning of
     const LAB={16:"16 days out · early look",10:"10 days out",7:"One week out",4:"4 days out",1:"Tomorrow"};
     for(const d of ALLST){ if(dl<=d&&dl>d-1.5&&!n.ms[d]){ n.ms[d]=1; if(!ST.includes(d)) continue;
       const later=ST.filter(x=>x<d)[0], nxt=later?(later===1?" Next update the day before.":` Next update at ${later} days.`):"", early=d>=10?" It's early; expect this to change.":"";

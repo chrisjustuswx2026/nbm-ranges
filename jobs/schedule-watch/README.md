@@ -22,7 +22,7 @@ decide(event, R, memory, now, mode, (title, body, tag) => push(title, body, tag)
   the start to 2 hours after the end. The page uses the Blend tiles near a dashboard, else the hourly point forecast.
 - **memory:** one object per event, kept between runs, `{}` the first time. It holds what the person was last told, the
   40-minute hold against flip-flops, and which check-ins went out. Never reset it on a forecast change.
-- **mode:** `"all"` (every check-in and every change), `"changes"` (changes, and the day before if not all clear), `"off"`.
+- **mode:** `"changes"` (the page's "On": every change, plus the check-ins the event is signed up for) or `"off"`. There is no separate "every check-in" mode: the check-ins at 16, 10, 7, 4 and 1 day out go out whether or not anything changed, each one switchable per event, and a "Today" note goes the morning of.
 - **send(title, body, tag):** called when the person should hear something. `tag` is `sw-<event id>`; the page uses push
   kind `sched` and the tap opens the Schedule Watch tab (`#schedhero`). Bodies under 150 characters get
   " Tap for the full forecast." on the page.

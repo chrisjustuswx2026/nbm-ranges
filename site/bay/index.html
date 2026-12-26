@@ -4074,8 +4074,8 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   //   layer is picked; the four radar buttons stay as they are. A registry lets the app add its licensed layers to the same
   //   groups (window.SDR_LAYERS.register), and a row that nobody registered never shows. Deep link: ?layer=<id>.
   const SDRL=(()=>{
-    const GROUPS=[["radar","RADAR"],["future","FUTURE"],["models","MODELS"],["satellite","SATELLITE"]];
-    const FOOT={radar:"Radar pictures update every 2 to 5 minutes.",future:"A model's forecast: good for timing, not for exact amounts.",models:"The official forecast grids, updated through the day.",satellite:"Satellite pictures update every 5 to 10 minutes."};
+    const GROUPS=[["radar","RADAR"],["models","MODELS"],["satellite","SATELLITE"]];
+    const FOOT={radar:"Live rows update every 2 to 5 minutes. FUTURE rows are a model's forecast: good for timing, not for exact amounts.",models:"The official forecast grids, updated through the day.",satellite:"Satellite pictures update every 5 to 10 minutes."};
     const ARC="https://mapservices.weather.noaa.gov", IEMT="https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/", GEO="https://opengeo.ncep.noaa.gov/geoserver/conus/", HR=3600000;
     const defs=new Map(); let cur=null, gen=0, tab="radar", built=null, legHtml="", legFor="", open=false, loopWas=null;
     const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -4111,9 +4111,9 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       {id:"rain24",group:"radar",name:"RAIN · 24 HOURS",note:"radar-estimated rainfall, inches",tag:"LIVE",refreshMs:600000,frames:()=>[{t:Date.now(),make:arc(QPE+"/exportImage","renderingRule="+encodeURIComponent('{"rasterFunction":"rft_24hr"}'))}],legend:{url:QPE,q:"renderingRule="+encodeURIComponent('{"rasterFunction":"rft_24hr"}'),marks:LEG.marksIn,title:"INCHES · LAST 24 HOURS"}},
       {id:"rain72",group:"radar",name:"RAIN · 3 DAYS",note:"radar-estimated rainfall, inches",tag:"LIVE",refreshMs:600000,frames:()=>[{t:Date.now(),make:arc(QPE+"/exportImage","renderingRule="+encodeURIComponent('{"rasterFunction":"rft_72hr"}'))}],legend:{url:QPE,q:"renderingRule="+encodeURIComponent('{"rasterFunction":"rft_72hr"}'),marks:LEG.marksIn,title:"INCHES · LAST 3 DAYS"}},
       {id:"snowd",group:"radar",name:"SNOW ON THE GROUND",note:"snow depth as of this morning, inches",tag:"LIVE",frames:()=>{ const d=new Date(); d.setHours(6,0,0,0); return [{t:+d,label:"THIS MORNING",make:arc(SNOW+"/export","layers=show:3")}]; },legend:{url:SNOW,layer:3,marks:{"0.39":"½","2":"2","3.9":"4","9.8":"10","19.7":"20","39.4":"40"},title:"INCHES ON THE GROUND"}},
-      {id:"future-radar",group:"future",name:"FUTURE RADAR",note:"model forecast: 15-minute steps for the first hour, then every 3 hours out to 18",tag:"MODEL",loop:true,frames:hrrr("REFD")},
-      {id:"future-ptype",group:"future",name:"FUTURE RAIN · SNOW",note:"the same forecast colored by type: rain, snow, freezing rain, sleet",tag:"MODEL",loop:true,frames:hrrr("REFP"),legend:{img:"https://mesonet.agron.iastate.edu/GIS/legends/REFP.png",title:"RAIN · SNOW · FREEZING RAIN · SLEET"}},
-      {id:"wxfuture",group:"future",mode:"future",name:"NEXT 2 HOURS",note:"radar forecast in 5-minute steps",tag:"LIVE",order:-1,when:()=>{ const b=document.querySelector('#rmode button[data-m="future"]'); return !!(b&&!b.hidden); }},
+      {id:"future-radar",group:"radar",order:5,name:"FUTURE RADAR",note:"model forecast: 15-minute steps for the first hour, then every 3 hours out to 18",tag:"MODEL",loop:true,frames:hrrr("REFD")},
+      {id:"future-ptype",group:"radar",order:6,name:"FUTURE RAIN · SNOW",note:"the same forecast colored by type: rain, snow, freezing rain, sleet",tag:"MODEL",loop:true,frames:hrrr("REFP"),legend:{img:"https://mesonet.agron.iastate.edu/GIS/legends/REFP.png",title:"RAIN · SNOW · FREEZING RAIN · SLEET"}},
+      {id:"wxfuture",group:"radar",mode:"future",name:"NEXT 2 HOURS",note:"radar forecast in 5-minute steps",tag:"LIVE",order:4,when:()=>{ const b=document.querySelector('#rmode button[data-m="future"]'); return !!(b&&!b.hidden); }},
       {id:"temp",group:"models",name:"TEMPERATURE",note:"official forecast, next 24 hours",tag:"FORECAST",loop:true,frames:hours(8),legend:{url:NDFD,layer:8,drop:1,marks:LEG.marksT,title:"°F"}},
       {id:"feels",group:"models",name:"FEELS LIKE",note:"wind chill and heat index, next 24 hours",tag:"FORECAST",loop:true,frames:hours(49),legend:{url:NDFD,layer:49,drop:1,marks:LEG.marksT,title:"°F"}},
       {id:"hi",group:"models",name:"HIGHS",note:"the next 3 days",tag:"FORECAST",loop:true,frames:days(NDFD,[127,131,135],{t:noon,l:(k,t)=>(k===0&&new Date().getHours()<18?"TODAY · ":"")+dy(t)}),legend:{url:NDFD,layer:127,drop:1,marks:LEG.marksT,title:"°F · HIGH"}},
@@ -4184,11 +4184,11 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     bar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b&&b.dataset.m&&mode==="sdr") leave(); },true);
     function pick(id){ const d=defs.get(id); if(!d) return false; if(d.mode){ cur=null; leave(); setMode(d.mode); return true; } cur=d; if(d.loop&&d.auto!==false&&!window._radarLoop){ if(loopWas===null) loopWas=false; window._radarLoop=true; } setMode("sdr"); try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"pick",id}})); }catch(e){} return true; }
     const api={ v:1, groups:GROUPS.map(([id,name])=>({id,name})),
-      register(d){ if(!d||!d.id||!GROUPS.some(([g])=>g===d.group)||!d.name||!(typeof d.frames==="function"||d.mode)) return false; reg(Object.assign({},d)); try{ render(); }catch(e){} try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"register",id:d.id}})); }catch(e){} return true; },
+      register(d){ if(d&&d.group==="future") d=Object.assign({order:5},d,{group:"radar"}); if(!d||!d.id||!GROUPS.some(([g])=>g===d.group)||!d.name||!(typeof d.frames==="function"||d.mode)) return false; reg(Object.assign({},d)); try{ render(); }catch(e){} try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"register",id:d.id}})); }catch(e){} return true; },
       unregister(id){ const d=defs.get(id); if(!d) return false; defs.delete(id); if(cur===d){ cur=null; leave(); setMode("mosaic"); } try{ render(); }catch(e){} return true; },
       list(g){ return [...defs.values()].filter(d=>(!g||d.group===g)&&(!d.when||d.when())).map(d=>({id:d.id,group:d.group,name:d.name,note:d.note||"",tag:d.tag||"LIVE",loop:!!d.loop,mode:d.mode||null})); },
       pick, current(){ return cur&&mode==="sdr"?{id:cur.id,group:cur.group,name:cur.name,tag:cur.tag||"LIVE",loop:!!cur.loop}:null; },
-      off(){ cur=null; leave(); setMode("mosaic"); }, open(g){ if(g&&GROUPS.some(([x])=>x===g)) tab=g; setOpen(true); }, close(){ setOpen(false); },
+      off(){ cur=null; leave(); setMode("mosaic"); }, open(g){ if(g==="future") g="radar"; if(g&&GROUPS.some(([x])=>x===g)) tab=g; setOpen(true); }, close(){ setOpen(false); },
       frames(id,ctx){ const d=defs.get(id); return d&&d.frames?Promise.resolve(d.frames(Object.assign({map:m,L,capZ,loop:true,phone:!!window.SDR_PHONE},ctx||{}))):Promise.resolve([]); } };
     window.SDR_LAYERS=api; window.SDR_FUTURE={v:1,frames:ctx=>api.frames("future-radar",ctx)};
     { const want=new URLSearchParams(location.search).get("layer"); if(want) setTimeout(()=>{ if(defs.has(want)) pick(want); },1500); }
@@ -11424,10 +11424,9 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       if(!C.length) delete n.pend; else { const urgent=(R.th&&R.pop>=50&&!n.th)||(R.lv===2&&n.lv<2&&s-now<6*3600e3);
         if(!urgent){ if(!n.pend||Math.abs(n.pend.pop-R.pop)>=20||n.pend.lv!==R.lv){ n.pend={pop:R.pop,lv:R.lv,t:now}; return; } if(now-n.pend.t<40*60e3) return; } delete n.pend; }
       if(C.length){ C.sort((x,y)=>y.w-x.w); const top=C[0]; const more=C.slice(1).map(c=>c.t.replace(/^\S+ [^:]+: /,"")).join(", "); sent(top.t,top.b+(more?` Also ${more}.`:"")); ALLST.forEach(d=>{ if(dl<=d) n.ms[d]=1; }); return; } }
-    // 2) "only changes": the day before, only if it isn't all clear
-    // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off)
+    // 2) the check-ins this event is signed up for (16, 10, 7, 4 and 1 day out; each can be switched off), in every mode but off
     const ST=stepsOf(e);
-    // 3) "every step": day 10, 7, 4, 1 and the morning of
+    // 3) each check-in says "Looking good" or the heads-up as it stands, changed or not; then a note the morning of
     const LAB={16:"16 days out · early look",10:"10 days out",7:"One week out",4:"4 days out",1:"Tomorrow"};
     for(const d of ALLST){ if(dl<=d&&dl>d-1.5&&!n.ms[d]){ n.ms[d]=1; if(!ST.includes(d)) continue;
       const later=ST.filter(x=>x<d)[0], nxt=later?(later===1?" Next update the day before.":` Next update at ${later} days.`):"", early=d>=10?" It's early; expect this to change.":"";

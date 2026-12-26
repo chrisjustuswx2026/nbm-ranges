@@ -2865,15 +2865,26 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   const dayW=t=>{ const d=new Date(t), n=new Date(), tm=new Date(n); tm.setDate(n.getDate()+1); return d.toDateString()===n.toDateString()?"today":d.toDateString()===tm.toDateString()?"tomorrow":d.toLocaleDateString("en-US",{weekday:"long"}); };
   function when(p){ const now=Date.now(); if(!p.onset||p.onset<=now) return `until ${hm(p.ends)} ${dayW(p.ends)}`; const same=new Date(p.onset).toDateString()===new Date(p.ends).toDateString(); return same?`from ${hm(p.onset)} to ${hm(p.ends)} ${dayW(p.onset)}`:`from ${hm(p.onset)} ${dayW(p.onset)} to ${hm(p.ends)} ${dayW(p.ends)}`; }
   function here(p){ try{ const H=(window.STRIPS&&STRIPS.hours&&STRIPS.hours())||[], a=p.onset||Date.now(), b=p.ends; const W=H.filter(h=>{ const t=+new Date(h.t); return t>=a-1800e3&&t<=b; }); if(!W.length) return "";
-    const wet=W.filter(h=>(h.pop||0)>=30); if(!wet.length) return "Here: dry."; const T=wet.map(h=>h.temp).filter(v=>v!=null), lo=Math.min.apply(null,T), hi=Math.max.apply(null,T), snow=wet.some(h=>(h.snow||0)>0||(h.ice||0)>0||/snow|sleet|wintry|freezing/i.test(h.short||""));
-    return `Here: ${snow?"a wintry mix is possible":"rain"}${T.length?`, ${lo}–${hi}°`:""}.`; }catch(e){ return ""; } }
+    const wet=W.filter(h=>(h.pop||0)>=30); if(!wet.length) return "Dry here."; const T=wet.map(h=>h.temp).filter(v=>v!=null), lo=Math.min.apply(null,T), hi=Math.max.apply(null,T), snow=wet.some(h=>(h.snow||0)>0||(h.ice||0)>0||/snow|sleet|wintry|freezing/i.test(h.short||""));
+    const i0=W.indexOf(wet[0]), on=W.slice(Math.max(0,i0-1),i0+2).map(h=>h.temp).filter(v=>v!=null), cold=/Winter|Snow|Ice|Blizzard/i.test(p.event)&&on.length>0&&Math.min.apply(null,on)<=35;   // wintry weather next door and 35° or colder as it starts: a few flakes can mix in
+    const tt=T.length?`, ${lo}–${hi}°`:""; return snow?`A wintry mix is possible here${tt}.`:cold?`Rain here${tt}; a few flakes could mix in at the start.`:`Rain here${tt}.`; }catch(e){ return ""; } }
   const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   const cap=s=>s.charAt(0).toUpperCase()+s.slice(1), join=A=>A.length>1?A.slice(0,-1).join(", ")+" and "+A[A.length-1]:A[0]||"";
-  function text(p,short){ const nm=join(p.names), w=when(p), hz=here(p);
-    const zones=p.areas.split(";").map(s=>s.trim()).filter(s=>/Mountain|Ridge|Upstate|Northern|Southern|Eastern|Western|Higher|Escarpment/i.test(s)).slice(0,2).join(", ");
-    const where=p.inside?`part of this area (${esc(zones||nm)})`:`${esc(nm)} ${p.names.length>1?"counties":"County"}`, dist=p.inside?"":`, about ${Math.max(5,Math.round(p.d/5)*5)} miles ${p.dir}`, lead=p.inside?"Close by":cap(p.dir)+" of here";
-    if(short) return `<b>${lead}:</b> ${esc(p.event)} for ${where} ${esc(w)}${dist}.${hz?" "+esc(hz):""}`;
-    return `<b>${lead}:</b> a ${esc(p.event)} covers ${where} ${esc(w)}${dist}.${p.what?" There: "+esc(p.what.charAt(0).toLowerCase()+p.what.slice(1)):""}${hz?" "+esc(hz):""}`; }
+  /* the plain story: what, when, where, how much there, and what it means here. No product name, no county list: the
+     alerts list below carries those. */
+  const KIND=(ev,w)=>{ const W=String(w||""), e=String(ev||"");
+    if(/Winter|Snow|Blizzard|Ice Storm/i.test(e)){ if(/freezing rain|ice accumulation|glaze/i.test(W)&&!/snow/i.test(W)) return "Freezing rain"; if(/sleet|freezing rain|mix/i.test(W)) return "A wintry mix"; if(/heavy snow|Winter Storm|Blizzard/i.test(W+" "+e)) return "Heavy snow"; if(/wet snow/i.test(W)) return "Wet snow"; return "Snow"; }
+    if(/Ice/i.test(e)) return "Ice"; if(/Wind Chill|Extreme Cold/i.test(e)) return "Dangerous cold"; if(/Freez/i.test(e)) return "A freeze"; if(/Frost/i.test(e)) return "Frost"; if(/Cold/i.test(e)) return "Cold";
+    if(/Flood/i.test(e)) return "Flooding rain"; if(/Wind/i.test(e)) return "Gusty winds"; if(/Heat/i.test(e)) return "Dangerous heat"; if(/Fog/i.test(e)) return "Dense fog"; if(/Red Flag|Fire/i.test(e)) return "Fire danger";
+    if(/Tornado|Severe/i.test(e)) return "Severe storms"; if(/Hurricane|Tropical|Storm/i.test(e)) return "Tropical weather"; return e.replace(/\s+(Warning|Watch|Advisory|Statement)$/i,""); };
+  const PRECIP=ev=>/Winter|Snow|Blizzard|Ice|Flood|Tropical|Hurricane/i.test(ev);
+  const AMOUNT=w=>{ const W=String(w||""); let m=/(?:accumulations?|amounts?|totals?)\s+(?:of\s+)?((?:up to|around|about|between|near|less than|one to|two to|a\b)[^.;]*?(?:inch(?:es)?|tenths?|quarter|half|foot|feet))/i.exec(W); if(m) return m[1].replace(/\s+/g," ").trim();
+    m=/((?:up to|around|about|between|near|of)\s+[^.;]*?(?:inch(?:es)?|tenths?)\s+of\s+(?:snow|ice|sleet|rain))/i.exec(W); if(m) return m[1].replace(/\s+/g," ").trim(); m=/gusts?\s+(?:up to|as high as|to|of)\s+(\d+\s*mph)/i.exec(W); if(m) return "gusts to "+m[1]; m=/(?:lows?|temperatures?)\s+(?:as low as|around|near|in the)\s+([^.;]{2,30})/i.exec(W); if(m) return "down to "+m[1].trim(); return ""; };
+  function text(p,short){ const kind=KIND(p.event,p.what), amt=AMOUNT(p.what), day=p.onset&&p.onset>Date.now()?dayW(p.onset):dayW(p.ends), mtn=/Mountain/i.test(p.areas), d=Math.max(5,Math.round(p.d/5)*5);
+    const where=p.inside?"in part of this area":`${mtn?"in the mountains ":""}about ${d} miles ${p.dir}`, win=short?winShort(p):when(p), hz=PRECIP(p.event)?here(p):"";
+    if(short) return `<b>${esc(kind)} nearby ${esc(day)}</b>, ${esc(where)}, ${esc(win)}${amt?", "+esc(amt)+" there":""}.${hz?" "+esc(hz):""}`;
+    return `<b>Nearby:</b> ${esc(kind.charAt(0).toLowerCase()+kind.slice(1))} ${esc(where)} ${esc(win)}${amt?", "+esc(amt)+" there":""}.${hz?" "+esc(hz):""}`; }
+  function winShort(p){ const now=Date.now(); if(!p.onset||p.onset<=now) return `until ${hm(p.ends)}${dayW(p.ends)==="today"?"":" "+dayW(p.ends)}`; const same=new Date(p.onset).toDateString()===new Date(p.ends).toDateString(); return same?`${hm(p.onset)}–${hm(p.ends)}`:`${hm(p.onset)} ${dayW(p.onset)} to ${hm(p.ends)} ${dayW(p.ends)}`; }
   function run(F,mine,site){ window.SDR_NEARBY=null; try{ const la=+site.lat, lo=+site.lon, now=Date.now(), G=(window.GEO_COUNTIES||{}).features||[]; if(!isFinite(la)||!isFinite(lo)||!G.length) return; let pick=null;
     (F||[]).forEach(a=>{ const p=a.properties||{}, ev=String(p.event||""); if(a.geometry||!OK.test(ev)||NO.test(ev)||(mine&&mine.has(a.id))) return; const end=+new Date(p.ends||p.expires||0), on=+new Date(p.onset||p.effective||0); if(!end||end<now||(on&&on-now>48*3600e3)) return;
       const C=[]; ((p.geocode||{}).SAME||[]).forEach(c=>{ const i=IDX[String(c).replace(/^0/,"")], g=i!=null&&G[i]&&G[i].geometry; if(!g) return; const n=near(g,la,lo); if(n) C.push({name:FIPS[i].split("|")[1],d:n.d,dir:n.dir,inside:n.inside}); });
@@ -13289,14 +13300,14 @@ window.SDR_ALMPIC=async function(pane,b){ try{ const A=window.SDR_ALMANAC; if(!A
     const rk=l=>l<=25?3:l<=32?2:1, cn=l=>l<=25?"hard freeze":l<=32?"freeze":"frost";
     let cg=null, firstUsed=false; const flushC=()=>{ if(!cg) return; const cold=cg.slice().sort((a,b)=>a.lo-b.lo)[0], n=cg.length, fz=cg.filter(d=>d.lo<=32).length, first=ctx.first&&!firstUsed&&cold.lo<=32; if(first) firstUsed=true;
       // v374 the coldest night since summer is news even where freezes are routine (needs the season's history; first-freeze wording still wins)
-      const szn=!first&&SL!=null&&cold===minNight&&cold.lo<SL&&cold.lo<=32, cw=!first&&!szn&&cold===minNight&&cold.lo<=32?lateCold(cold):null;
+      const szn=!first&&SL!=null&&cold===minNight&&cold.lo<=SL-3&&cold.lo<=32, cw=!first&&!szn&&cold===minNight&&cold.lo<=32?lateCold(cold):null;
       const s=Math.max((rk(cold.lo)===3?72:rk(cold.lo)===2?(first?76:58):(ctx.first?52:42))+(n>=3?4:0),szn?(cold.lo<=25?74:62):cw?60:0), lvl=rk(cold.lo)===3?"headsup":"clear";
       const tn=cg[0].i===0&&cg[0].lo<=32&&cold.i!==0&&!(n>=3&&fz>=3);   // v379 tonight's freeze is never skipped for the colder night after it
       const text=tn?(cw?`Freeze tonight, coldest ${sinceTxt(cw)} ${nt(cold.i)}, ${cold.lo}°`:szn?`Freeze tonight, coldest of the season ${nt(cold.i)}, ${cold.lo}°`:first?`First freeze tonight, coldest ${cold.lo}° ${nt(cold.i)}`:`${cg.every(d=>d.lo<=25)?"Hard freezes":"Freezes"} tonight and ${nt(cold.i)}, coldest ${cold.lo}°`):cw?`Coldest night ${cw.d<`${d0.getMonth()>=6?d0.getFullYear():d0.getFullYear()-1}-07-01`?"of the season":sinceTxt(cw)} ${nt(cold.i)}, low ${cold.lo}°`:n>=3&&fz>=3&&!szn?`${rk(cold.lo)===3?"Hard freezes":"Freezes"} ${cg[0].i<=1?"through "+nt(cg[n-1].i):"from "+nt(cg[0].i)}, coldest ${cold.lo}°`:szn?`Coldest night of the season ${nt(cold.i)}, low ${cold.lo}°`:`${first?"First "+cn(cold.lo):cap(cn(cold.lo))} ${nt(cold.i)}, low ${cold.lo}°`;
       ev({k:"cold",fam:"cold",i:tn||(n>=3&&fz>=3&&!szn&&!cw)?cg[0].i:cold.i,i2:cg[n-1].i,night:true,s,lvl,ico:"frost",text}); cg=null; };
     const SL=ctx.seasonLow!=null&&isFinite(+ctx.seasonLow)?+ctx.seasonLow:null, minNight=days.filter(d=>d.lo!=null).sort((a,b)=>a.lo-b.lo||a.i-b.i)[0]||null;
     // a freeze colder than anything in the last 45 days or more ("Coldest night since February"): the late cold snap growers care about
-    const lateCold=d=>{ const w=sinceWhen(r=>r[2]<=d.lo); return w&&!w.never&&w.ago+d.i>=45&&!days.some(q=>q.i<d.i&&q.lo!=null&&q.lo<=d.lo)?w:null; };
+    const lateCold=d=>{ const w=sinceWhen(r=>r[2]<=d.lo+2);   /* v488 at least 3 degrees colder than any night since */ return w&&!w.never&&w.ago+d.i>=45&&!days.some(q=>q.i<d.i&&q.lo!=null&&q.lo<=d.lo)?w:null; };
     days.forEach(d=>{ const ok=d.lo!=null&&d.lo<=36&&!(d.snowy||d.icy)&&(coldOk(d.x)||(SL!=null&&d===minNight&&d.lo<SL&&d.lo<=32)||(d===minNight&&d.lo<=32&&!!lateCold(d)));
       if(ok&&(!cg||d.i-cg[cg.length-1].i===1)) (cg=cg||[]).push(d); else { flushC(); if(ok) cg=[d]; } }); flushC();
 

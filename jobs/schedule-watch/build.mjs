@@ -54,7 +54,7 @@ const out = `// Schedule Watch engine, generated from site/greenville/index.html
 // event:  {id, name, start (ISO), end (ISO or null), steps?: [16,10,7,4,1] subset}
 // hours:  [{t: ms, pop: %, code: WMO weather code, gust: mph, temp: °F}] covering the event (30 min before to 2 h after), hours.src optional
 // memory: one object per event, kept between runs ({} the first time)
-// mode:   "all" (every step and every change) | "changes" (changes, and the day before if not all clear) | "off"
+// mode:   "changes" (the page's On: every change, plus the check-ins the event is signed up for) | "off"
 
 let _tz = (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC", _nowMs = Date.now();
 export function setZone(tz){ if (tz) _tz = tz; }

@@ -2668,7 +2668,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="485";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="487";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -4030,7 +4030,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       if(vd){ const now=new Date(), mk=(d,h,mi)=>{ const x=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),+d,+h,+mi)); if(x-now>20*864e5) x.setUTCMonth(x.getUTCMonth()-1); return +x; }; o.from=mk(vd[1],vd[2],vd[3]); o.to=mk(vd[4],vd[5],vd[6]); }
     }catch(e){} window._MDINFO[num]=o; return o; };
   function setMode(k){ mode=k; setTimeout(()=>rblur&&rblur(),0); if(window._rPlq) setTimeout(window._rPlq.paint,0); document.querySelectorAll("#rmode button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===k));
-    if(k==="mosaic") mosaic(); else if(k==="ptype") ptype(); else if(k==="hires") single("N0B","LOCAL RADAR"); else single("N0G","VELOCITY"); const lg=document.getElementById("ptleg"); if(lg) lg.hidden=k!=="ptype"; }
+    if(k==="mosaic") mosaic(); else if(k==="ptype") ptype(); else if(k==="sdr") sdrShow(); else if(k==="hires") single("N0B","LOCAL RADAR"); else single("N0G","VELOCITY"); const lg=document.getElementById("ptleg"); if(lg) lg.hidden=k!=="ptype"; }
   // v97 RAIN · SNOW · ICE: the government's live precipitation-type mosaic (same source as radar.weather.gov, updates every 2 min).
   //   Rain in greens/yellows, snow in blues, hail in pink; no loop (latest picture, refreshed every 2 min). If that service is down,
   //   falls back to the HRRR model's precipitation type from Iowa State (adds freezing rain and sleet, hourly).
@@ -4067,7 +4067,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
   const ph=document.getElementById("rmap").closest(".radar").querySelector(".ph"); ph.querySelector(".live").replaceWith(bar);
   bar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) setMode(b.dataset.m); });
   // v109: LOOP or LATEST, nothing else (RadarScope style). LATEST shows the newest picture only (one layer, fast) and is the default; the choice is remembered per device.
-  const LOOPS=k=>k==="mosaic"||k==="ptype";
+  const LOOPS=k=>k==="mosaic"||k==="ptype"||(k==="sdr"&&!!window._sdrLoop);
   // v118: LOOP / LATEST is one play / pause button on the map, bottom-right beside the time stamp (RadarScope style). Default LATEST, remembered.
   const rctl=document.createElement("div"); rctl.className="rctl"; document.getElementById("rmap").appendChild(rctl); stampEl.hidden=true;   // v119: the time lives on the plaque
   const pb=document.createElement("button"); pb.type="button"; pb.className="rplaybtn"; pb.title="Play the last hour"; rctl.appendChild(pb);
@@ -4094,6 +4094,130 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const _sf=setFull; window._setRadarFull=on=>{ _sf(on); if(on&&!(history.state&&history.state.rfull)) history.pushState({rfull:1},""); };
     window.addEventListener("popstate",()=>{ if(rbox.classList.contains("rfull")) _sf(false); });
     const h=document.getElementById("rhint"); if(h) h.onclick=()=>window._setRadarFull(true); fs.onclick=()=>{ const on=!rbox.classList.contains("rfull"); if(on) window._setRadarFull(true); else rc.onclick(); }; }
+  // v487 MAP LAYERS: one menu for every picture the map can show (radar, future, models, satellite). Mode "sdr" draws whichever
+  //   layer is picked; the four radar buttons stay as they are. A registry lets the app add its licensed layers to the same
+  //   groups (window.SDR_LAYERS.register), and a row that nobody registered never shows. Deep link: ?layer=<id>.
+  const SDRL=(()=>{
+    const GROUPS=[["radar","RADAR"],["future","FUTURE"],["models","MODELS"],["satellite","SATELLITE"]];
+    const FOOT={radar:"Radar pictures update every 2 to 5 minutes.",future:"A model's forecast: good for timing, not for exact amounts.",models:"The official forecast grids, updated through the day.",satellite:"Satellite pictures update every 5 to 10 minutes."};
+    const ARC="https://mapservices.weather.noaa.gov", IEMT="https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/", GEO="https://opengeo.ncep.noaa.gov/geoserver/conus/", HR=3600000;
+    const defs=new Map(); let cur=null, gen=0, tab="radar", built=null, legHtml="", legFor="", open=false, loopWas=null;
+    const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const dy=t=>new Date(t).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase(), hm=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}), tf=t=>dy(t)+" "+hm(t);
+    const TOPT={opacity:0,className:"rlayer",updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1,bounds:L.latLngBounds([[18,-140],[58,-50]])};
+    // tiles from an ArcGIS map or image service: one small export per map tile (Web Mercator metres), so they line up with everything else
+    const Arc=L.TileLayer.extend({ getTileUrl(c){ const b=this._tileCoordsToBounds(c), P=x=>L.CRS.EPSG3857.project(x), sw=P(b.getSouthWest()), ne=P(b.getNorthEast()); const o=this.options;
+      return o.base+"?bbox="+[sw.x,sw.y,ne.x,ne.y].map(v=>v.toFixed(1)).join(",")+"&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image"+(o.q?"&"+o.q:""); } });
+    const arc=(base,q,x)=>()=>new Arc("",Object.assign({},TOPT,{base,q,maxNativeZoom:10},x||{}));
+    const iem=(name,x)=>()=>L.tileLayer(IEMT+name+"/{z}/{x}/{y}.png?_="+Math.floor(Date.now()/300000),Object.assign({},TOPT,{maxNativeZoom:8},x||{}));
+    const wms=(layer,x)=>()=>L.tileLayer.wms(GEO+layer+"/ows",Object.assign({layers:layer,format:"image/png",transparent:true,version:"1.3.0",crs:L.CRS.EPSG3857,uppercase:true,_:Math.floor(Date.now()/120000)},TOPT,x||{}));
+    const NDFD=ARC+"/raster/rest/services/NDFD/NDFD_temp/MapServer", QPE=ARC+"/raster/rest/services/obs/mrms_qpe/ImageServer", SNOW=ARC+"/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer", QPF=ARC+"/vector/rest/services/precip/wpc_qpf/MapServer", WSSI=ARC+"/vector/rest/services/outlooks/wpc_wssi/MapServer";
+    // frames: hours 0..24 of an official-forecast grid family (first = the layer id of hour 0; ids step by 4), 3-hour steps
+    const hours=img0=>()=>{ const base=Math.floor(Date.now()/HR)*HR; return Array.from({length:9},(_,k)=>({t:base+k*3*HR,make:arc(NDFD+"/export","layers=show:"+(img0+4*k))})); };   // img0: the Image sub-layer of hour 0; each hour is 4 ids on
+    const noon=k=>{ const d=new Date(); if(d.getHours()>=18) k++; d.setDate(d.getDate()+k); d.setHours(12,0,0,0); return +d; };
+    const night=k=>{ const d=new Date(); if(d.getHours()>=7) k++; d.setDate(d.getDate()+k); d.setHours(2,0,0,0); return +d; };
+    const z12=k=>{ const d=new Date(); d.setUTCHours(12,0,0,0); if(Date.now()>+d) d.setUTCDate(d.getUTCDate()+1); d.setUTCDate(d.getUTCDate()+k); return +d; };
+    const days=(base,ids,lab)=>()=>ids.map((id,k)=>{ const t=lab.t(k); return {t,label:lab.l(k,t),make:arc(base+"/export","layers=show:"+id)}; });
+    const DAY={t:z12,l:(k,t)=>"DAY "+(k+1)+" · THROUGH "+tf(t)};
+    let hrrrAt=0, hrrrInit=0;
+    const hrrr=prod=>async()=>{ if(Date.now()-hrrrAt>10*60000){ hrrrAt=Date.now(); try{ const j=await (await fetch("https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_0000.json")).json(); hrrrInit=Date.parse(j.model_init_utc)||0; }catch(e){ hrrrInit=0; } }
+      const init=hrrrInit||Math.floor((Date.now()-50*60000)/HR)*HR; return [0,15,30,45,180,360,540,720,900,1080].map(mn=>({t:init+mn*60000,make:iem("hrrr::"+prod+"-F"+String(mn).padStart(4,"0")+"-0")})); };
+    const LEG={ marksT:{"-20":"-20°","0":"0°","20":"20°","40":"40°","60":"60°","80":"80°","100":"100°"}, marksIn:{"0.1":"0.1","0.5":"½","1":"1","2":"2","4":"4","8":"8","10":"10"} };
+    const reg=(d)=>{ defs.set(d.id,d); return d; };
+    // the free set. Tags: LIVE (a picture of now), MODEL (a computer forecast), FORECAST (the official forecast).
+    [ {id:"mosaic",group:"radar",mode:"mosaic",name:"LIVE RADAR",note:"the last hour in 5-minute steps",tag:"LIVE"},
+      {id:"ptype",group:"radar",mode:"ptype",name:"RAIN · SNOW · ICE",note:"what is falling, by type",tag:"LIVE"},
+      {id:"hires",group:"radar",mode:"hires",name:"LOCAL RADAR",note:"the nearest radar, sharpest picture",tag:"LIVE"},
+      {id:"vel",group:"radar",mode:"vel",name:"VELOCITY",note:"wind toward and away from the radar; rotation shows as red beside green",tag:"LIVE"},
+      {id:"cref",group:"radar",name:"COMPOSITE",note:"the strongest echo at any height; shows hail cores and storms the low scan misses",tag:"LIVE",refreshMs:120000,frames:()=>[{t:Date.now(),make:wms("conus_cref_qcd")}],legend:{img:GEO+"conus_cref_qcd/ows?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer=conus_cref_qcd&transparent=true",title:"ECHO STRENGTH · LIGHT TO SEVERE"}},
+      {id:"etop",group:"radar",name:"ECHO TOPS",note:"how tall the storms are; taller means stronger updrafts and hail",tag:"LIVE",refreshMs:120000,frames:()=>[{t:Date.now(),make:wms("conus_neet_v18")}],legend:{img:GEO+"conus_neet_v18/ows?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer=conus_neet_v18&transparent=true",title:"THOUSANDS OF FEET"}},
+      {id:"rain1",group:"radar",name:"RAIN · LAST HOUR",note:"radar-estimated rainfall, inches",tag:"LIVE",refreshMs:300000,frames:()=>[{t:Date.now(),make:arc(QPE+"/exportImage","renderingRule="+encodeURIComponent('{"rasterFunction":"rft_1hr"}'))}],legend:{url:QPE,q:"renderingRule="+encodeURIComponent('{"rasterFunction":"rft_1hr"}'),marks:LEG.marksIn,title:"INCHES · LAST HOUR"}},
+      {id:"rain24",group:"radar",name:"RAIN · 24 HOURS",note:"radar-estimated rainfall, inches",tag:"LIVE",refreshMs:600000,frames:()=>[{t:Date.now(),make:arc(QPE+"/exportImage","renderingRule="+encodeURIComponent('{"rasterFunction":"rft_24hr"}'))}],legend:{url:QPE,q:"renderingRule="+encodeURIComponent('{"rasterFunction":"rft_24hr"}'),marks:LEG.marksIn,title:"INCHES · LAST 24 HOURS"}},
+      {id:"rain72",group:"radar",name:"RAIN · 3 DAYS",note:"radar-estimated rainfall, inches",tag:"LIVE",refreshMs:600000,frames:()=>[{t:Date.now(),make:arc(QPE+"/exportImage","renderingRule="+encodeURIComponent('{"rasterFunction":"rft_72hr"}'))}],legend:{url:QPE,q:"renderingRule="+encodeURIComponent('{"rasterFunction":"rft_72hr"}'),marks:LEG.marksIn,title:"INCHES · LAST 3 DAYS"}},
+      {id:"snowd",group:"radar",name:"SNOW ON THE GROUND",note:"snow depth as of this morning, inches",tag:"LIVE",frames:()=>{ const d=new Date(); d.setHours(6,0,0,0); return [{t:+d,label:"THIS MORNING",make:arc(SNOW+"/export","layers=show:3")}]; },legend:{url:SNOW,layer:3,marks:{"0.39":"½","2":"2","3.9":"4","9.8":"10","19.7":"20","39.4":"40"},title:"INCHES ON THE GROUND"}},
+      {id:"future-radar",group:"future",name:"FUTURE RADAR",note:"model forecast: 15-minute steps for the first hour, then every 3 hours out to 18",tag:"MODEL",loop:true,frames:hrrr("REFD")},
+      {id:"future-ptype",group:"future",name:"FUTURE RAIN · SNOW",note:"the same forecast colored by type: rain, snow, freezing rain, sleet",tag:"MODEL",loop:true,frames:hrrr("REFP"),legend:{img:"https://mesonet.agron.iastate.edu/GIS/legends/REFP.png",title:"RAIN · SNOW · FREEZING RAIN · SLEET"}},
+      {id:"wxfuture",group:"future",mode:"future",name:"NEXT 2 HOURS",note:"radar forecast in 5-minute steps",tag:"LIVE",order:-1,when:()=>{ const b=document.querySelector('#rmode button[data-m="future"]'); return !!(b&&!b.hidden); }},
+      {id:"temp",group:"models",name:"TEMPERATURE",note:"official forecast, next 24 hours",tag:"FORECAST",loop:true,frames:hours(8),legend:{url:NDFD,layer:8,drop:1,marks:LEG.marksT,title:"°F"}},
+      {id:"feels",group:"models",name:"FEELS LIKE",note:"wind chill and heat index, next 24 hours",tag:"FORECAST",loop:true,frames:hours(49),legend:{url:NDFD,layer:49,drop:1,marks:LEG.marksT,title:"°F"}},
+      {id:"hi",group:"models",name:"HIGHS",note:"the next 3 days",tag:"FORECAST",loop:true,frames:days(NDFD,[127,131,135],{t:noon,l:(k,t)=>(k===0&&new Date().getHours()<18?"TODAY · ":"")+dy(t)}),legend:{url:NDFD,layer:127,drop:1,marks:LEG.marksT,title:"°F · HIGH"}},
+      {id:"lo",group:"models",name:"LOWS",note:"the next 2 nights",tag:"FORECAST",loop:true,frames:days(NDFD,[140,144],{t:night,l:(k,t)=>(k===0&&new Date().getHours()<7?"TONIGHT · ":"")+dy(t-12*HR)+" NIGHT"}),legend:{url:NDFD,layer:140,drop:1,marks:LEG.marksT,title:"°F · LOW"}},
+      {id:"rh",group:"models",name:"HUMIDITY",note:"relative humidity, next 24 hours; fire weather watches the lows",tag:"FORECAST",loop:true,frames:hours(90),legend:{url:NDFD,layer:90,drop:1,marks:{"0":"0%","20":"20%","40":"40%","60":"60%","80":"80%","100":"100%"},title:"RELATIVE HUMIDITY"}},
+      {id:"qpf",group:"models",name:"RAIN FORECAST",note:"expected totals for day 1, 2 and 3",tag:"FORECAST",loop:true,frames:days(QPF,[1,2,3],DAY),legend:{url:QPF,layer:1,reverse:true,drop:1,marks:LEG.marksIn,title:"INCHES · 24 HOURS"}},
+      {id:"wssi",group:"models",name:"WINTER IMPACT",note:"snow, ice, wind and cold together, day 1 to 3",tag:"FORECAST",loop:true,frames:days(WSSI,[1,2,3],DAY),legend:{url:WSSI,layer:1,words:true,title:"EXPECTED IMPACT"}},
+      {id:"vis",group:"satellite",name:"VISIBLE",note:"clouds as the eye sees them; dark at night",tag:"LIVE",refreshMs:300000,frames:()=>[{t:Date.now(),make:iem("goes_east_conus_ch02",{maxNativeZoom:9})}]},
+      {id:"ir",group:"satellite",name:"INFRARED",note:"cloud-top temperature, day and night; the coldest tops are the tallest storms",tag:"LIVE",refreshMs:300000,frames:()=>[{t:Date.now(),make:iem("goes_east_conus_ch13")}],legend:{img:"https://mesonet.agron.iastate.edu/GIS/legends/ir_ramp.png",title:"CLOUD-TOP TEMPERATURE · °C"}},
+      {id:"wv",group:"satellite",name:"WATER VAPOR",note:"moisture high in the atmosphere; dry slots show dark",tag:"LIVE",refreshMs:300000,frames:()=>[{t:Date.now(),make:iem("goes_east_conus_ch08")}]}
+    ].forEach(reg);
+    // legend: a service's own classes become a color bar with a few labels; a picture legend is shown as is; a short list becomes words
+    let legCv=null; const px=src=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ try{ const c=legCv||(legCv=document.createElement("canvas")); c.width=c.height=20; const x=c.getContext("2d",{willReadFrequently:true}); x.clearRect(0,0,20,20); x.drawImage(im,0,0); const d=x.getImageData(10,10,1,1).data; res(d[3]>40?`rgb(${d[0]},${d[1]},${d[2]})`:""); }catch(e){ res(""); } }; im.onerror=()=>res(""); im.src=src; });
+    const legCache=new Map();
+    async function legendHtml(d){ const g=d.legend; if(!g) return ""; if(typeof g==="string") return g; if(typeof g==="function") return await g();
+      const key=JSON.stringify(g); if(legCache.has(key)) return legCache.get(key); let h="";
+      if(g.img) h=`<img src="${esc(g.img)}" alt="">`;
+      else if(g.url){ const j=await (await fetch(g.url+"/legend?f=json"+(g.q?"&"+g.q:""))).json(); const Ly=(j.layers||[]).find(l=>g.layer==null||l.layerId===g.layer); let cl=(Ly&&Ly.legend||[]).slice(); if(g.reverse) cl.reverse(); if(g.drop) cl=cl.slice(g.drop);
+        const cols=await Promise.all(cl.map(c=>px("data:"+(c.contentType||"image/png")+";base64,"+c.imageData)));
+        if(g.words) h=`<div class="lgwords">${cl.map((c,i)=>`<span><i style="background:${cols[i]||"#888"}"></i>${esc(String(c.label).replace(/\s*impacts?$/i,"").replace(/winter weather area/i,"winter weather").toUpperCase())}</span>`).join("")}</div>`;
+        else { const n=cl.length||1, lab=cl.map((c,i)=>{ const v=parseFloat(c.label); const k=Object.keys(g.marks||{}).find(k=>Math.abs(+k-v)<0.011); return k?`<span style="left:${(i/n*100).toFixed(2)}%">${esc(g.marks[k])}</span>`:""; }).join("");
+          h=`<div class="lgbar">${cols.map(c=>`<i style="background:${c||"transparent"}"></i>`).join("")}</div><div class="lglab">${lab}</div>`; } }
+      if(h&&g.title) h=`<div class="lgt">${esc(g.title)}</div>`+h; legCache.set(key,h); return h; }
+    // the map: the picked layer's frames go into the radar block's own list, so the loop, the time stamp and the full-screen timeline all work as they do for radar
+    const say=(d,l)=>{ stamp(l._t); src.textContent=d.name+" · "+(built&&built.bad?"NOT AVAILABLE RIGHT NOW":(l._label||tf(l._t))); };
+    // a source that is down answers every tile with an error: say so once instead of showing an empty map as if it were the forecast
+    const watch=(d,g,l)=>{ l.on("tileload",()=>{ if(built) built.ok=true; }); l.on("tileerror",()=>{ if(!built||built.ok||gen!==g||cur!==d||mode!=="sdr"||built.bad) return; built.bad=(built.bad|0); if(++built.errs<4) return; built.bad=true; src.textContent=d.name+" · NOT AVAILABLE RIGHT NOW"; legHtml=leg.innerHTML=`<div class="lgt">${esc(d.name)}</div><div class="lgn">This source is not answering right now. Try again in a few minutes.</div>`; leg.classList.remove("wide"); }); };
+    function show(){ const d=cur; if(!d) return void setMode("mosaic"); const loop=!!(d.loop&&window._radarLoop);
+      if(built&&built.d===d&&built.loop===loop&&layers.length&&layers[0]._map) return;   // nothing changed (a pan across a radar-site boundary re-calls setMode)
+      const g=++gen; clear(); built={d,loop,errs:0,ok:false,bad:false}; window._radarPaused=false; legHtml=""; legFor=d.id; legendHtml(d).then(h=>{ if(legFor===d.id){ legHtml=h; leg.innerHTML=h; leg.classList.toggle("wide",/lgbar/.test(h)); } }).catch(()=>{});
+      Promise.resolve().then(()=>d.frames({map:m,L,capZ,loop,phone:!!window.SDR_PHONE})).then(fr=>{ if(g!==gen||mode!=="sdr"||cur!==d) return; fr=(fr||[]).filter(f=>f&&typeof f.make==="function"); if(!fr.length) throw new Error("no frames"); if(!loop) fr=[fr[0]];
+        const ls=fr.map(f=>{ const l=f.make(); l._t=+f.t||Date.now(); if(f.label) l._label=f.label; l.on("tileload",()=>window._noteRadarImg&&window._noteRadarImg()); watch(d,g,l); l.addTo(m); return l; });
+        layers=ls; window._radarReady=true; let i=0;
+        if(ls.length===1){ ls[0].setOpacity(.92); say(d,ls[0]); if(d.refreshMs) refresh=setInterval(()=>{ if(document.hidden||mode!=="sdr"||cur!==d||gen!==g) return; try{ const n=fr[0].make(); n._t=Date.now(); n.on("tileload",()=>window._noteRadarImg&&window._noteRadarImg()); n.addTo(m); n.setOpacity(.92); const old=layers[0]; layers=[n]; say(d,n); setTimeout(()=>{ try{ m.removeLayer(old); }catch(e){} },1200); }catch(e){} },d.refreshMs); return; }
+        const step=()=>{ if(mode!=="sdr"||gen!==g) return; if(document.hidden){ timer=setTimeout(step,1500); return; } if(window._radarBusy){ timer=setTimeout(step,250); return; }
+          if(!window._radarPaused){ i=Math.min(i,ls.length-1); ls.forEach((f,j)=>f.setOpacity(j===i?.92:0)); say(d,ls[i]); }
+          const last=i===ls.length-1; if(!window._radarPaused) i=(i+1)%ls.length; timer=setTimeout(step,last?Math.max(RADAR.holdMs,2200):Math.max(700,Math.round(RADAR.frameMs*1.7))); };
+        step(); }).catch(e=>{ window.SDR_CRUMB&&SDR_CRUMB("layer "+d.id+" "+(e&&e.message)); if(g===gen&&mode==="sdr"&&cur===d){ src.textContent=d.name+" · NOT AVAILABLE RIGHT NOW"; } }); }
+    // the menu: a pill at the start of the radar bar ("LAYERS", or the picked layer's name), the sheet it opens, and the legend box
+    const bar=document.getElementById("rmode"), rbox=document.getElementById("rmap").closest(".radar"), mapEl=document.getElementById("rmap").parentNode;
+    const ICO='<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/><path d="M3 14.5l7 4 7-4"/></svg>';
+    const lb=document.createElement("button"); lb.type="button"; lb.className="rlayers"; lb.setAttribute("aria-pressed","false"); lb.setAttribute("aria-haspopup","true"); lb.title="Map layers: radar, future, models, satellite"; lb.innerHTML=ICO+"<b>LAYERS</b>"; bar.insertAdjacentElement("afterbegin",lb);
+    const sheet=document.createElement("div"); sheet.className="lsheet"; sheet.innerHTML='<div class="lhead"><span class="lk">LAYERS</span><button type="button" class="lx">DONE</button></div><div class="ltabs" role="tablist"></div><div class="lrows"></div><div class="lfoot"></div>'; mapEl.appendChild(sheet);
+    const leg=document.createElement("div"); leg.className="sdrleg"; leg.id="sdrleg"; leg.hidden=true; mapEl.appendChild(leg);
+    ["click","dblclick","pointerdown","mousedown","touchstart","wheel"].forEach(ev=>sheet.addEventListener(ev,e=>e.stopPropagation()));
+    const full=()=>rbox.classList.contains("rfull");
+    const rows=g=>[...defs.values()].filter(d=>d.group===g&&(!d.when||d.when())).sort((a,b)=>(a.order||0)-(b.order||0));
+    const setOpen=on=>{ open=!!on; if(full()){ rbox.classList.toggle("rsheet-on",open); if(open) render(); } else { sheet.classList.toggle("on",open); if(open) render(); } };
+    function render(){ const T=sheet.querySelector(".ltabs"), R=sheet.querySelector(".lrows"), F=sheet.querySelector(".lfoot"); const have=GROUPS.filter(([g])=>rows(g).length); if(!have.some(([g])=>g===tab)) tab=(have[0]||["radar"])[0];
+      T.innerHTML=have.map(([g,n])=>`<button type="button" role="tab" data-g="${g}" aria-pressed="${g===tab}">${n}</button>`).join("");
+      R.innerHTML=rows(tab).map(d=>`<button type="button" class="lrow" data-id="${esc(d.id)}" aria-pressed="false"><span class="ln">${esc(d.name)}</span><span class="ls">${esc(d.note||"")}</span><span class="lt ${d.tag==="MODEL"?"l-model":d.tag==="FORECAST"?"l-fc":"l-live"}">${esc(d.tag||"LIVE")}</span></button>`).join("");
+      F.textContent=FOOT[tab]||""; sync(); }
+    function sync(){ const on=mode==="sdr"&&!!cur; sheet.querySelectorAll(".lrow").forEach(b=>{ const d=defs.get(b.dataset.id); b.setAttribute("aria-pressed", !!d&&(d.mode?mode===d.mode:on&&cur.id===d.id)); }); }
+    sheet.addEventListener("click",e=>{ const t=e.target.closest("button"); if(!t) return; if(t.classList.contains("lx")) return setOpen(false); if(t.dataset.g){ tab=t.dataset.g; render(); return; }
+      if(t.classList.contains("lrow")){ const d=defs.get(t.dataset.id); if(!d) return; if(d.mode){ cur=null; leave(); setMode(d.mode); } else pick(d.id); setOpen(false); } });
+    lb.addEventListener("click",e=>{ e.stopPropagation(); setOpen(!(full()?rbox.classList.contains("rsheet-on"):sheet.classList.contains("on"))); });
+    document.getElementById("rmap").addEventListener("pointerdown",()=>{ if(!full()&&sheet.classList.contains("on")) setOpen(false); });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!full()&&sheet.classList.contains("on")) setOpen(false); });
+    // in full screen the sheet lives at the top of the radar's own sheet (view, alerts and map), so there is one place for everything
+    const park=()=>{ const sh=rbox.querySelector(".rsheet"); if(full()&&sh){ if(sheet.parentNode!==sh){ sheet.classList.remove("on"); sheet.classList.add("infull"); sh.insertBefore(sheet,sh.querySelector(".rsh-k")||null); render(); } }
+      else if(sheet.parentNode!==mapEl){ sheet.classList.remove("infull"); mapEl.appendChild(sheet); open=false; } };
+    const fixPlq=()=>{ if(mode!=="sdr"||!cur) return; const t=document.getElementById("rpl-title"), s=document.getElementById("rpl-sub"); if(t&&t.textContent!==cur.name) t.textContent=cur.name; const l=layers.find(x=>((x.options||{}).opacity||0)>.5); if(l&&l._label&&s&&s.textContent!==l._label) s.textContent=l._label; };
+    { const pt=document.querySelector(".rplq .rpt"); if(pt) new MutationObserver(()=>{ try{ fixPlq(); }catch(e){} }).observe(pt,{subtree:true,childList:true,characterData:true}); }
+    const paintUI=()=>{ const on=mode==="sdr"&&!!cur; if(!on&&loopWas!==null) leave(); rbox.classList.toggle("sdr-on",on); window._sdrLoop=on&&!!cur.loop; lb.setAttribute("aria-pressed",on); const b=lb.querySelector("b"); const want=on?cur.name:"LAYERS"; if(b.textContent!==want) b.textContent=want;
+      park(); if(sheet.classList.contains("on")||(sheet.classList.contains("infull")&&rbox.classList.contains("rsheet-on"))) sync(); leg.hidden=!(on&&legHtml); fixPlq(); };
+    setInterval(()=>{ if(!document.hidden) try{ paintUI(); }catch(e){} },500);
+    const leave=()=>{ if(loopWas===false&&window._radarLoop) window._radarLoop=false; loopWas=null; };
+    bar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b&&b.dataset.m&&mode==="sdr") leave(); },true);
+    function pick(id){ const d=defs.get(id); if(!d) return false; if(d.mode){ cur=null; leave(); setMode(d.mode); return true; } cur=d; if(d.loop&&d.auto!==false&&!window._radarLoop){ if(loopWas===null) loopWas=false; window._radarLoop=true; } setMode("sdr"); try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"pick",id}})); }catch(e){} return true; }
+    const api={ v:1, groups:GROUPS.map(([id,name])=>({id,name})),
+      register(d){ if(!d||!d.id||!GROUPS.some(([g])=>g===d.group)||!d.name||!(typeof d.frames==="function"||d.mode)) return false; reg(Object.assign({},d)); try{ render(); }catch(e){} try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"register",id:d.id}})); }catch(e){} return true; },
+      unregister(id){ const d=defs.get(id); if(!d) return false; defs.delete(id); if(cur===d){ cur=null; leave(); setMode("mosaic"); } try{ render(); }catch(e){} return true; },
+      list(g){ return [...defs.values()].filter(d=>(!g||d.group===g)&&(!d.when||d.when())).map(d=>({id:d.id,group:d.group,name:d.name,note:d.note||"",tag:d.tag||"LIVE",loop:!!d.loop,mode:d.mode||null})); },
+      pick, current(){ return cur&&mode==="sdr"?{id:cur.id,group:cur.group,name:cur.name,tag:cur.tag||"LIVE",loop:!!cur.loop}:null; },
+      off(){ cur=null; leave(); setMode("mosaic"); }, open(g){ if(g&&GROUPS.some(([x])=>x===g)) tab=g; setOpen(true); }, close(){ setOpen(false); },
+      frames(id,ctx){ const d=defs.get(id); return d&&d.frames?Promise.resolve(d.frames(Object.assign({map:m,L,capZ,loop:true,phone:!!window.SDR_PHONE},ctx||{}))):Promise.resolve([]); } };
+    window.SDR_LAYERS=api; window.SDR_FUTURE={v:1,frames:ctx=>api.frames("future-radar",ctx)};
+    { const want=new URLSearchParams(location.search).get("layer"); if(want) setTimeout(()=>{ if(defs.has(want)) pick(want); },1500); }
+    return {show}; })();
+  function sdrShow(){ SDRL.show(); }
   setMode("mosaic");
   const ring30 = window._ring30 = L.circle(site,{radius:30*1609.34,color:"#F4F7FB",weight:1.4,dashArray:"5 4",fill:false,opacity:.75}).addTo(m);
   // default view: the whole 30-mile ring with a little room around it
@@ -11274,6 +11398,8 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
   const KEY="sdr-sw2", esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   const load=()=>{ try{ const a=JSON.parse(localStorage.getItem(KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
   const save=a=>{ try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){} };
+  /* v486 the schedule changed (added, removed, moved, mode), never on a forecast re-check: the app's overlay sends SDR_SW.list() to the server so its pushes reach a closed phone (wx-notes 12) */
+  const changed=()=>{ try{ document.dispatchEvent(new CustomEvent("sdr-schedule",{detail:{n:rows().length}})); }catch(e){} };
   const home=()=>{ const H=window.SDR_HOMEBASE; if(H&&isFinite(+H.la)) return {la:+H.la,lo:+H.lo,name:H.name||""}; return venue(); };
   const venue=()=>{ try{ const v=(window.DASH&&DASH.venue&&DASH.venue())||{}; if(isFinite(+v.la)) return {la:+v.la,lo:+v.lo,name:v.name||""}; }catch(e){} const L=window.__LOC; return L?{la:+L.la,lo:+L.lo,name:L.name}:{la:34.8526,lo:-82.394,name:"Greenville"}; };
   const r10=n=>Math.round(n/10)*10, H12=h=>h===0?"midnight":h===12?"noon":(h%12)+(h<12?" AM":" PM");
@@ -11440,7 +11566,7 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
     window.SDR_SCHED_UP=R.length?1:0;
     if(R.length){ const one=e=>{ const s=new Date(e.start), r=e.r, lv=r?r.lv:null;
       return `<div class="ev ${lv==null||(r&&r.long)?"hold":CLS[lv]}" data-id="${e.id}"><div class="tm">${s.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${s.toLocaleDateString("en-US",{month:"short",day:"numeric"})}${e.allday?"":`<br>${tfmt(s)}`}</small></div><div class="nm">${esc(e.name)}<span>${r?esc(r.reason):s-Date.now()>16*864e5?"We'll start the long-range look about 2 weeks out":"Checking the forecast…"}${e.place?` · ${esc(e.place)}`:""}</span></div><span class="chip ${lv==null||(r&&(r.long||r.wt))?"hold":CLS[lv]}">${r&&r.long?"LONG RANGE":lv==null||(r&&r.wt)?"WATCHING":WORDS[lv]}</span><button type="button" class="swx" aria-label="Remove ${esc(e.name)}">✕</button></div>`; }; /* v451 a trip on back-to-back days shows as one row with a strip of days; tap it to open each day */ const G=[]; R.forEach(e=>{ const d0=new Date(e.start); d0.setHours(0,0,0,0); const k=[e.name,e.place||"",e.pn||""].join("|"), g=G.find(x=>x.k===k&&(d0-x.last)<=864e5+3600e3&&(d0-x.last)>0); if(g){ g.ev.push(e); g.last=+d0; } else G.push({k,ev:[e],last:+d0}); }); const dc=r=>!r||r.lv==null||r.long?"#3A4A6B":r.wt?"#5B7BB0":["#23A57F","#F5B800","#E5484D"][r.lv]; box.innerHTML=G.map(g=>{ if(g.ev.length<2) return one(g.ev[0]); const E=g.ev, a=new Date(E[0].start), z=new Date(E[E.length-1].start), gid=E[0].id, open=SWOPEN.has(gid), live=E.filter(e=>e.r&&e.r.lv!=null&&!e.r.long), w=live.length?Math.max(...live.map(e=>e.r.lv)):null, wt=w===0&&live.some(e=>e.r.wt), md={month:"short",day:"numeric"}; const bad=live.filter(e=>e.r.lv>0||e.r.wt).map(e=>new Date(e.start).toLocaleDateString("en-US",{weekday:"short"})+": "+e.r.reason.replace(/^(Early look · )?(Watching · )?/,"").replace(/ · \d+(–\d+)?°$/,"")); return `<div class="ev evg ${w==null?"hold":wt?"hold":CLS[w]}" data-ids="${E.map(e=>e.id).join(",")}" data-g="${gid}"><div class="tm">${a.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}<small>${a.toLocaleDateString("en-US",md)} – ${z.toLocaleDateString("en-US",a.getMonth()===z.getMonth()?{day:"numeric"}:md)}</small></div><div class="nm">${esc(E[0].name)}<span>${E.length} days${E[0].place?` · ${esc(E[0].place)}`:""}${bad.length?` · ${esc(bad.slice(0,2).join(" · "))}`:live.length?" · Looks good so far":""}</span></div><span class="chip ${w==null||wt?"hold":CLS[w]}">${w==null?"LONG RANGE":wt?"WATCHING":WORDS[w]}</span><button type="button" class="swx" aria-label="Remove ${esc(E[0].name)}">✕</button><div class="swstrip"><div class="swdays">${E.map(e=>{ const d=new Date(e.start); return `<button type="button" data-id="${e.id}" style="--c:${dc(e.r)}"><b>${d.toLocaleDateString("en-US",{weekday:"short"}).slice(0,2)}</b>${d.getDate()}</button>`; }).join("")}</div><em class="swmore">${open?"Hide days ▴":"Each day ▾"}</em></div></div>`+(open?`<div class="swsub">${E.map(one).join("")}</div>`:""); }).join("");
-      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const row=b.closest(".ev"), ids=row.dataset.ids?row.dataset.ids.split(","):[row.dataset.id]; if(ids.length>1&&!confirm(`Remove all ${ids.length} days of this trip?`)) return; EV=EV.filter(x=>!ids.includes(x.id)); save(EV); render(); });
+      box.querySelectorAll(".swx").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const row=b.closest(".ev"), ids=row.dataset.ids?row.dataset.ids.split(","):[row.dataset.id]; if(ids.length>1&&!confirm(`Remove all ${ids.length} days of this trip?`)) return; EV=EV.filter(x=>!ids.includes(x.id)); save(EV); changed(); render(); });
     box.querySelectorAll(".evg").forEach(r=>{ r.style.cursor="pointer"; r.style.touchAction="manipulation"; r.onclick=ev=>{ ev.stopPropagation(); if(ev.target.closest(".swx")) return; const d=ev.target.closest(".swdays button"); if(d){ if(window.SDR_SWBRIEF) SDR_SWBRIEF.open(d.dataset.id); return; } const g=r.dataset.g; if(SWOPEN.has(g)) SWOPEN.delete(g); else SWOPEN.add(g); render(); }; });
     /* v449 the whole row opens the event; iPhone Safari skips taps on plain rows that only a page-wide listener watches */
     box.querySelectorAll(".ev[data-id]").forEach(r=>{ r.style.cursor="pointer"; r.style.touchAction="manipulation"; r.onclick=ev=>{ if(ev.target.closest(".swx")) return; ev.stopPropagation(); if(window.SDR_SWBRIEF) SDR_SWBRIEF.open(r.dataset.id); }; }); }
@@ -11471,12 +11597,12 @@ body.wall #wallbar{display:flex;align-items:center;gap:14px;margin-left:auto}
       let ll=e.ll; if(!ll&&e.place){ const g=await geo(e.place); if(g){ e.ll=ll=[g.la,g.lo]; changed=true; } } if(!ll&&e.place){ e.r={lv:null,pop:null,nf:1,reason:"Can't find this place on the map"}; changed=true; continue; } if(!ll) ll=[v.la,v.lo];
       const H=await wx(ll[0],ll[1]); const R=rate(e,H); if(R){ R.at=(+ll[0]).toFixed(2)+","+(+ll[1]).toFixed(2); e.r=R; const hh=e.h||(e.h=[]); const last=hh[hh.length-1]; if(!last||last.pop!==R.pop||last.lv!==R.lv||Date.now()-last.t>12*3600e3){ hh.push({t:Date.now(),pop:R.pop,lv:R.lv,hi:R.hi}); if(hh.length>12) hh.splice(0,hh.length-12); } watch(e,R); changed=true; } }
     if(changed) save(EV); render(); busy=false; }
-  function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); render(); check(); return n; }
-  window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch,
+  function add(list){ const now=Date.now(); let n=0; list.forEach(x=>{ if(!x||!x.start||+new Date(x.end||x.start)<now) return; if(EV.some(e=>e.name===x.name&&e.start===x.start)) return; const hv=home(), o=Object.assign({id:Math.random().toString(36).slice(2,9)},x); if(!o.ll&&!o.place){ o.ll=[hv.la,hv.lo]; o.pn=hv.name; } EV.push(o); n++; }); save(EV); changed(); render(); check(); return n; }
+  window.SDR_SW={add,parse,_weekly:t=>fromWeekly(t),_expand:it=>expand(it),list:()=>rows(),check,count:()=>rows().length,rate,_fromLine:fromLine,setMode:(id,m)=>{ const e=EV.find(x=>x.id===id); if(e){ e.mode=m||undefined; save(EV); changed(); } },modeOf:id=>{ const e=EV.find(x=>x.id===id); return e?modeOf(e):gMode(); },stepsOf:id=>stepsOf(EV.find(x=>x.id===id)),setSteps:(id,a)=>{ const e=EV.find(x=>x.id===id); if(e){ e.steps=a.slice().sort((x,y)=>y-x); save(EV); } },allSteps:ALLST,_watch:watch,
     update:(id,p)=>{ const e=EV.find(x=>x.id===id); if(!e||!p) return false; const pl=String(p.place==null?(e.place||""):p.place).trim(), moved=pl!==(e.place||""), timed=p.start!==e.start||(p.end||null)!==(e.end||null)||!!p.allday!==!!e.allday;
       if(p.name&&String(p.name).trim()) e.name=String(p.name).trim(); e.start=p.start; e.end=p.end||null; e.allday=!!p.allday;
       if(moved){ e.place=pl; delete e.ll; delete e.pn; if(!pl){ const hv=home(); e.ll=[hv.la,hv.lo]; e.pn=hv.name; } }
-      if(moved||timed){ delete e.r; e.n={}; e.h=[]; } save(EV); render(); return true; }};
+      if(moved||timed){ delete e.r; e.n={}; e.h=[]; } save(EV); changed(); render(); return true; }};
 
   // ---------- v313 tell us your schedule any way you like: type it, say it, paste it, or upload a photo, screenshot, PDF, spreadsheet, Word doc or calendar file ----------
   const MODES={changes:["On","Check-ins as each event gets closer (16, 10, 7, 4 days out and the day before; choose which on each event), plus any change that matters."],off:["Off","No alerts. Everything still shows here."]};
@@ -14507,12 +14633,12 @@ html body .radar.rfull.rsheet-on .rsheet{display:block;position:absolute;left:8p
   function init(rb){
     const tl=document.createElement("div"); tl.className="rtl"; tl.innerHTML='<div class="rtl-msg"></div><div class="rtl-row"><button type="button" class="rtl-play" aria-label="Play"></button><div class="rtl-track" role="slider" aria-label="Radar time"><div class="rtl-bar"></div><div class="rtl-fill"></div><div class="rtl-fut"></div><div class="rtl-ticks"></div><div class="rtl-nowm" hidden></div><div class="rtl-knob"></div></div><div class="rtl-time"><b>--</b><small></small></div><button type="button" class="rtl-spd" title="Loop speed">1×</button></div>';
     const sh=document.createElement("div"); sh.className="rsheet"; sh.innerHTML='<button type="button" class="rsh-x">DONE</button><div class="rsh-k">VIEW</div><div class="rsh-v"></div><div class="rsh-k">ALERTS &amp; MAP</div><div class="rsh-t"></div><div class="rsh-cr">Map © OpenStreetMap contributors · OpenFreeMap · Radar: NEXRAD</div>';
-    const ly=document.createElement("button"); ly.type="button"; ly.className="rlyr"; ly.title="View, alerts and map"; ly.setAttribute("aria-label","View, alerts and map"); ly.innerHTML=IC.lyr;
+    const ly=document.createElement("button"); ly.type="button"; ly.className="rlyr"; ly.title="Layers, view, alerts and map"; ly.setAttribute("aria-label","Layers, view, alerts and map"); ly.innerHTML=IC.lyr;
     rb.appendChild(sh); rb.appendChild(tl); rb.appendChild(ly);
     ["click","dblclick","pointerdown","mousedown","touchstart","wheel"].forEach(ev=>[tl,sh,ly].forEach(el=>el.addEventListener(ev,e=>e.stopPropagation())));
     ly.onclick=()=>rb.classList.toggle("rsheet-on"); sh.querySelector(".rsh-x").onclick=()=>rb.classList.remove("rsheet-on"); { const mp=document.getElementById("rmap"); if(mp) mp.addEventListener("pointerdown",()=>rb.classList.remove("rsheet-on")); }
     const $=s=>tl.querySelector(s), play=$(".rtl-play"), tr=$(".rtl-track"), fill=$(".rtl-fill"), fut=$(".rtl-fut"), ticks=$(".rtl-ticks"), nowm=$(".rtl-nowm"), knob=$(".rtl-knob"), tb=$(".rtl-time b"), ts=$(".rtl-time small"), spd=$(".rtl-spd"), msg=$(".rtl-msg");
-    const LOOPS=k=>k==="mosaic"||k==="ptype";
+    const LOOPS=k=>k==="mosaic"||k==="ptype"||(k==="sdr"&&!!window._sdrLoop);
     const parked=[]; const park=(el,to)=>{ if(!el||el.parentNode===to) return; const mk=document.createComment("rtl"); el.parentNode.insertBefore(mk,el); parked.push([el,mk]); to.appendChild(el); };
     const unpark=()=>{ while(parked.length){ const [el,mk]=parked.pop(); if(mk.parentNode) mk.replaceWith(el); } rb.classList.remove("rsheet-on"); };
     const frames=()=>{ const R=window._rlay(); const ls=(R.layers||[]).filter(l=>l&&l._map); const n=ls.length, fb=Math.floor(Date.now()/300000)*300000;
@@ -14549,6 +14675,49 @@ html body .radar.rfull.rsheet-on .rsheet{display:block;position:absolute;left:8p
     setInterval(()=>{ if(!document.hidden) try{ paint(); }catch(e){} },200); }
 })();
 </script>
+<style id="st487">
+/* v487 map layers: the pill, the sheet, the legend */
+.radar .rlayers{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.radar .rlayers svg{flex:none}
+.radar .rlayers b{font-weight:inherit}
+.radar>.ph #rmode .rlayers{border-right:1px solid var(--line)}
+html body .radar.rfull>.ph #rmode .rlayers{border-right:0!important}
+.lsheet{display:none;color:#fff}
+.radar:not(.rfull) .lsheet.on{display:block;position:absolute;left:10px;top:10px;z-index:1003;width:min(400px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;padding:12px;border-radius:16px;background:rgba(8,16,32,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);scrollbar-width:none}
+.lsheet.infull{display:block;margin:0 0 14px}
+.lhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+.lsheet.infull .lhead .lx{display:none}
+.lk{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:#A9B6CC}
+.lx{border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:11px;letter-spacing:.08em;cursor:pointer}
+.ltabs{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.07);margin:0 0 10px;clear:both}
+.ltabs button{flex:1 1 0;border:0;border-radius:9px;padding:8px 4px;min-height:36px;font-family:var(--display);font-weight:800;font-size:11.5px;letter-spacing:.06em;color:rgba(255,255,255,.7);background:transparent;cursor:pointer}
+.ltabs button[aria-pressed="true"]{background:#fff;color:#0A1428}
+.lrows{display:flex;flex-direction:column;gap:4px}
+.lrow{display:grid;grid-template-columns:1fr auto;grid-template-areas:"n t" "s t";align-items:center;gap:1px 10px;width:100%;text-align:left;border:0;border-radius:12px;padding:8px 10px;min-height:44px;background:rgba(255,255,255,.05);color:#fff;cursor:pointer;font:inherit}
+.lrow:hover{background:rgba(255,255,255,.1)}
+.lrow[aria-pressed="true"]{background:#fff;color:#0A1428}
+.lrow .ln{grid-area:n;font-family:var(--display);font-weight:800;font-size:12.5px;letter-spacing:.06em;line-height:1.2}
+.lrow .ls{grid-area:s;font-size:11.5px;line-height:1.25;color:#A9B6CC}
+.lrow[aria-pressed="true"] .ls{color:#4A5568}
+.lrow .lt{grid-area:t;font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff}
+.lrow .lt.l-live{background:rgba(61,220,132,.22)}.lrow .lt.l-live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#3DDC84;margin-right:5px;vertical-align:1px}.lrow .lt.l-model{background:rgba(242,140,40,.3)}.lrow .lt.l-fc{background:rgba(127,178,255,.28)}
+.lrow[aria-pressed="true"] .lt{background:#0A1428;color:#fff}
+.lfoot{font-size:10.5px;color:#7D8AA3;margin:10px 2px 0}
+.sdrleg{display:block;position:absolute;left:10px;bottom:10px;z-index:861;font-size:12px;line-height:1.3;max-width:min(380px,calc(100% - 20px));padding:7px 10px 6px;border-radius:10px;background:rgba(10,20,40,.88);border:1px solid rgba(255,255,255,.12);color:#fff;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.sdrleg[hidden]{display:none}
+.sdrleg.wide{width:min(360px,calc(100% - 20px))}
+.sdrleg .lgt{font-family:var(--display);font-weight:800;font-size:10.5px;letter-spacing:.1em;color:#A9B6CC;margin:0 0 4px}
+.sdrleg .lgbar{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:0 8px}
+.sdrleg .lgbar i{flex:1 1 0;display:block}
+.sdrleg .lglab{position:relative;height:13px;margin:2px 8px 0;font-size:10px;font-weight:700;color:#E6ECF5}
+.sdrleg .lglab span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.sdrleg img{display:block;max-width:100%;height:auto;max-height:36px;border-radius:3px}
+.sdrleg .lgn{font-size:11px;color:#E6ECF5;max-width:260px}
+.sdrleg .lgwords{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11px;font-weight:700}
+.sdrleg .lgwords i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+html body .radar.rfull .sdrleg{bottom:calc(var(--rtlh,96px) + 16px);left:10px}
+html body .radar.rfull.rsheet-on .sdrleg,html body .radar.rfull.sdr-on>#wx-key,html body .radar.rfull.sdr-on>#wx-ptleg{display:none!important}
+</style>
 <style id="st467">.leaflet-st-pane{mix-blend-mode:multiply}.leaflet-st-pane img{filter:saturate(.55) contrast(1.08)}</style>
 <script>
 /* v467 street level without WebGL (phones, or any device where the vector map is off): plain picture tiles of streets,

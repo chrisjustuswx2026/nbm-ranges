@@ -4077,7 +4077,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
     const GROUPS=[["radar","RADAR"],["future","FUTURE"],["models","MODELS"],["satellite","SATELLITE"]];
     const FOOT={radar:"Radar pictures update every 2 to 5 minutes.",future:"A model's forecast: good for timing, not for exact amounts.",models:"The official forecast grids, updated through the day.",satellite:"Satellite pictures update every 5 to 10 minutes."};
     const ARC="https://mapservices.weather.noaa.gov", IEMT="https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/", GEO="https://opengeo.ncep.noaa.gov/geoserver/conus/", HR=3600000;
-    const defs=new Map(); let cur=null, gen=0, tab="radar", built=null, legHtml="", legFor="", open=false;
+    const defs=new Map(); let cur=null, gen=0, tab="radar", built=null, legHtml="", legFor="", open=false, loopWas=null;
     const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
     const dy=t=>new Date(t).toLocaleDateString("en-US",{weekday:"short"}).toUpperCase(), hm=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}), tf=t=>dy(t)+" "+hm(t);
     const TOPT={opacity:0,className:"rlayer",updateWhenZooming:false,updateWhenIdle:true,keepBuffer:1,bounds:L.latLngBounds([[18,-140],[58,-50]])};
@@ -4168,7 +4168,7 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       F.textContent=FOOT[tab]||""; sync(); }
     function sync(){ const on=mode==="sdr"&&!!cur; sheet.querySelectorAll(".lrow").forEach(b=>{ const d=defs.get(b.dataset.id); b.setAttribute("aria-pressed", !!d&&(d.mode?mode===d.mode:on&&cur.id===d.id)); }); }
     sheet.addEventListener("click",e=>{ const t=e.target.closest("button"); if(!t) return; if(t.classList.contains("lx")) return setOpen(false); if(t.dataset.g){ tab=t.dataset.g; render(); return; }
-      if(t.classList.contains("lrow")){ const d=defs.get(t.dataset.id); if(!d) return; if(d.mode){ cur=null; setMode(d.mode); } else pick(d.id); setOpen(false); } });
+      if(t.classList.contains("lrow")){ const d=defs.get(t.dataset.id); if(!d) return; if(d.mode){ cur=null; leave(); setMode(d.mode); } else pick(d.id); setOpen(false); } });
     lb.addEventListener("click",e=>{ e.stopPropagation(); setOpen(!(full()?rbox.classList.contains("rsheet-on"):sheet.classList.contains("on"))); });
     document.getElementById("rmap").addEventListener("pointerdown",()=>{ if(!full()&&sheet.classList.contains("on")) setOpen(false); });
     document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!full()&&sheet.classList.contains("on")) setOpen(false); });
@@ -4177,16 +4177,18 @@ window.SDR_HOME=function(){ if(window.__LOC) return {la:__LOC.la,lo:__LOC.lo,st:
       else if(sheet.parentNode!==mapEl){ sheet.classList.remove("infull"); mapEl.appendChild(sheet); open=false; } };
     const fixPlq=()=>{ if(mode!=="sdr"||!cur) return; const t=document.getElementById("rpl-title"), s=document.getElementById("rpl-sub"); if(t&&t.textContent!==cur.name) t.textContent=cur.name; const l=layers.find(x=>((x.options||{}).opacity||0)>.5); if(l&&l._label&&s&&s.textContent!==l._label) s.textContent=l._label; };
     { const pt=document.querySelector(".rplq .rpt"); if(pt) new MutationObserver(()=>{ try{ fixPlq(); }catch(e){} }).observe(pt,{subtree:true,childList:true,characterData:true}); }
-    const paintUI=()=>{ const on=mode==="sdr"&&!!cur; rbox.classList.toggle("sdr-on",on); window._sdrLoop=on&&!!cur.loop; lb.setAttribute("aria-pressed",on); const b=lb.querySelector("b"); const want=on?cur.name:"LAYERS"; if(b.textContent!==want) b.textContent=want;
+    const paintUI=()=>{ const on=mode==="sdr"&&!!cur; if(!on&&loopWas!==null) leave(); rbox.classList.toggle("sdr-on",on); window._sdrLoop=on&&!!cur.loop; lb.setAttribute("aria-pressed",on); const b=lb.querySelector("b"); const want=on?cur.name:"LAYERS"; if(b.textContent!==want) b.textContent=want;
       park(); if(sheet.classList.contains("on")||(sheet.classList.contains("infull")&&rbox.classList.contains("rsheet-on"))) sync(); leg.hidden=!(on&&legHtml); fixPlq(); };
     setInterval(()=>{ if(!document.hidden) try{ paintUI(); }catch(e){} },500);
-    function pick(id){ const d=defs.get(id); if(!d) return false; if(d.mode){ cur=null; setMode(d.mode); return true; } cur=d; if(d.loop&&d.auto!==false) window._radarLoop=true; setMode("sdr"); try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"pick",id}})); }catch(e){} return true; }
+    const leave=()=>{ if(loopWas===false&&window._radarLoop) window._radarLoop=false; loopWas=null; };
+    bar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b&&b.dataset.m&&mode==="sdr") leave(); },true);
+    function pick(id){ const d=defs.get(id); if(!d) return false; if(d.mode){ cur=null; leave(); setMode(d.mode); return true; } cur=d; if(d.loop&&d.auto!==false&&!window._radarLoop){ if(loopWas===null) loopWas=false; window._radarLoop=true; } setMode("sdr"); try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"pick",id}})); }catch(e){} return true; }
     const api={ v:1, groups:GROUPS.map(([id,name])=>({id,name})),
       register(d){ if(!d||!d.id||!GROUPS.some(([g])=>g===d.group)||!d.name||!(typeof d.frames==="function"||d.mode)) return false; reg(Object.assign({},d)); try{ render(); }catch(e){} try{ window.dispatchEvent(new CustomEvent("sdr-layers",{detail:{type:"register",id:d.id}})); }catch(e){} return true; },
-      unregister(id){ const d=defs.get(id); if(!d) return false; defs.delete(id); if(cur===d){ cur=null; setMode("mosaic"); } try{ render(); }catch(e){} return true; },
+      unregister(id){ const d=defs.get(id); if(!d) return false; defs.delete(id); if(cur===d){ cur=null; leave(); setMode("mosaic"); } try{ render(); }catch(e){} return true; },
       list(g){ return [...defs.values()].filter(d=>(!g||d.group===g)&&(!d.when||d.when())).map(d=>({id:d.id,group:d.group,name:d.name,note:d.note||"",tag:d.tag||"LIVE",loop:!!d.loop,mode:d.mode||null})); },
       pick, current(){ return cur&&mode==="sdr"?{id:cur.id,group:cur.group,name:cur.name,tag:cur.tag||"LIVE",loop:!!cur.loop}:null; },
-      off(){ cur=null; setMode("mosaic"); }, open(g){ if(g&&GROUPS.some(([x])=>x===g)) tab=g; setOpen(true); }, close(){ setOpen(false); },
+      off(){ cur=null; leave(); setMode("mosaic"); }, open(g){ if(g&&GROUPS.some(([x])=>x===g)) tab=g; setOpen(true); }, close(){ setOpen(false); },
       frames(id,ctx){ const d=defs.get(id); return d&&d.frames?Promise.resolve(d.frames(Object.assign({map:m,L,capZ,loop:true,phone:!!window.SDR_PHONE},ctx||{}))):Promise.resolve([]); } };
     window.SDR_LAYERS=api; window.SDR_FUTURE={v:1,frames:ctx=>api.frames("future-radar",ctx)};
     { const want=new URLSearchParams(location.search).get("layer"); if(want) setTimeout(()=>{ if(defs.has(want)) pick(want); },1500); }

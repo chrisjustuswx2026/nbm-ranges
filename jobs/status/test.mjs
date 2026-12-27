@@ -95,13 +95,16 @@ const run = (data, L, at, opts) => { const sent = []; const S = stories(place, d
   const b = run(Object.assign({ rain30: Object.assign({}, wet, { d: 8, txt: "Rain 8 miles southwest, headed your way at 25 mph." }) }, base), L, NOW + 10 * 60e3); ok("rain nearby: closer, still the same episode, nothing", b.sent.length === 0, b.sent);
   const c = run(Object.assign({ rain30: { cls: "dry" } }, base), L, NOW + 60 * 60e3); const d = run(Object.assign({ rain30: wet }, base), L, NOW + 120 * 60e3); ok("rain nearby: back after an hour, nothing", c.sent.length === 0 && d.sent.length === 0, [c.sent, d.sent]);
   const e = run(Object.assign({ rain30: { cls: "dry" } }, base), L, NOW + 130 * 60e3); const f = run(Object.assign({ rain30: wet }, base), L, NOW + 130 * 60e3 + 3 * 3600e3 + 60e3); ok("rain nearby: back after three dry hours is a new episode, pushed", e.sent.length === 0 && f.sent.length === 1, [e.sent, f.sent]); }
-// f) several stories in one check go as one push; the budget folds the ninth routine story of the day
+// f) several stories in one check go as one push and count once; the safety net (30 routine pushes a day) folds what comes past it
 { const L = {}; const days = quietDays(); days[1] = day(1, { pp: 70, thunder: 40, storm: true, short: "Showers And Thunderstorms Likely", gust: 35, rr: [20, 60, 120] }); days[3] = day(3, { pp: 50 }); days[5] = day(5, { lo: 24 });
   const a = run({ hours: H(), days, alerts: [] }, L, NOW); ok("bundle: TAKE ACTION tomorrow goes at once and carries the held stories? no: holds hold", a.sent.length === 1 && a.sent[0].b === "Tomorrow: Storms 70% · Gusts 35.", a.sent);
-  const b = run({ hours: H(), days, alerts: [] }, L, NOW + 41 * 60e3); ok("bundle: the two HEADS UP days after the hold go as one push, lead first then Also", b.sent.length === 1 && b.sent[0].b === "Sunday: Rain 50%. Also: Hard freeze Tuesday." && b.sent[0].tag === "next-03/08/2026", b.sent); }
-{ const L = { day: { d: "03/05/2026", n: 8 } }; const days = quietDays(); days[3] = day(3, { pp: 50 });
+  const b = run({ hours: H(), days, alerts: [] }, L, NOW + 41 * 60e3); ok("bundle: the two HEADS UP days after the hold go as one push, lead first then Also", b.sent.length === 1 && b.sent[0].b === "Sunday: Rain 50%. Also: Hard freeze Tuesday." && b.sent[0].tag === "next-03/08/2026", b.sent);
+  ok("budget: a bundle of two HEADS UPs counts once, and TAKE ACTION never counted (1 of 30 used)", L.day.n === 1, L.day); }
+{ const L = { day: { d: "03/05/2026", n: 30 } }; const days = quietDays(); days[3] = day(3, { pp: 50 });
   run({ hours: H(), days, alerts: [] }, L, NOW); const a = run({ hours: H(), days, alerts: [] }, L, NOW + 41 * 60e3);
-  ok("budget: the ninth routine story is folded, not sent, and marked told", a.sent.length === 0 && a.r.folded.length === 1 && a.r.folded[0].why === "budget" && L.told["next:rain:03/08/2026"], a.r);
+  ok("budget: past the safety net (30 routine pushes) a story is folded, not sent, and marked told", a.sent.length === 0 && a.r.folded.length === 1 && a.r.folded[0].why === "budget" && L.told["next:rain:03/08/2026"], a.r);
+  const L9 = { day: { d: "03/05/2026", n: 8 } }; run({ hours: H(), days, alerts: [] }, L9, NOW); const a9 = run({ hours: H(), days, alerts: [] }, L9, NOW + 41 * 60e3);
+  ok("budget: the ninth HEADS UP of a busy day still goes (no daily cap on weather)", a9.sent.length === 1 && a9.r.folded.length === 0, a9.r);
   const TOR = alert("Tornado Warning", poly, "TO.W.0012"); const b = run({ hours: H(), days, alerts: [TOR] }, L, NOW + 42 * 60e3); ok("budget: TAKE ACTION is never counted or held", b.sent.length === 1 && b.sent[0].t === "🔴 TAKE ACTION · Greenville", b.sent); }
 // g) a switch that is off still writes the ledger (turning it on later does not replay the day)
 { const L = {}; const days = quietDays(); days[3] = day(3, { pp: 50 });

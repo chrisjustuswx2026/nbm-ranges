@@ -71,11 +71,13 @@ Holds: a forecast story waits 40 minutes and must still be there before it goes 
 stories, anything happening now and official events go at once. Stories that fire in the same check go as one push: the
 most serious leads, the rest follow as "Also: Hard freeze Tuesday." Lightning keeps its own line.
 
-Budget: TAKE ACTION, official events and lightning are never counted or held. Everything else: 8 a day; past that a
-story is marked told and comes back in `folded` for the next briefing, so it never fires on its own later. A story a
-person has switched off (`on(setting)` false) is also written to the ledger, so turning the switch on does not replay
-the day. The settings are the page's names (`channel.json`): `action` (TAKE ACTION and ALL CLEAR), `headsup`, `adv`
-(statements and advisories), `daily`.
+No daily cap on weather (Chris, Dec 26: "some days need more"). What limits pushes is the one-push-per-story rule, the rearm
+windows and the 40-minute hold. The only number is a safety net against a runaway, such as a key that changes every check:
+30 routine pushes a day, counted per push (a bundle of three HEADS UPs is one), never TAKE ACTION, official events or
+lightning; past it a story is marked told and comes back in `folded` for the next briefing, so it never fires on its own
+later. A story a person has switched off (`on(setting)` false) is also written to the ledger, so turning the switch on
+does not replay the day. The settings are the page's names (`channel.json`): `action` (TAKE ACTION and ALL CLEAR),
+`headsup`, `adv` (statements and advisories), `daily`.
 
 The page stops making its own pushes for the kinds the server sends (`serverPush` in `channel.json`, v477/v484), so a
 phone gets each alert once, open or closed.

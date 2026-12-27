@@ -10,12 +10,13 @@
 // dropped and came back inside its window; a forecast story more than 7 days out. A forecast change holds 40 minutes before it goes
 // (TAKE ACTION, anything within 6 hours and official events go at once). Stories that fire together go as one push. Lightning
 // inside 10 miles is TAKE ACTION on every strike that restarts the clock, at most once a minute, on one updating line; 10 to 30
-// miles is one HEADS UP per episode. Budget: 8 a day for everything but TAKE ACTION, official events and lightning; past that a
-// story is marked told and folded into the next briefing instead.
+// miles is one HEADS UP per episode. No daily cap on weather (Chris, Dec 26: "some days need more"): the one-push-per-story rule,
+// the rearm windows and the hold are the limiters. BUDGET is only a safety net against a runaway (a key that changes every check):
+// 30 routine pushes a day, counted per push, never TAKE ACTION, official events or lightning; past it a story is folded into the next briefing.
 import { status, dayCalls, whatsNext, alertStories, setZone, words, WORD } from "./engine.mjs";
 
 const EMO = { 0: "🟢", 1: "🟡", 2: "🔴" };
-const HOLD = 40 * 60e3, URGENT_H = 6 * 3600e3, BUDGET = 8, LTG_MIN = 60e3;
+const HOLD = 40 * 60e3, URGENT_H = 6 * 3600e3, BUDGET = 30, LTG_MIN = 60e3;
 // how long a story may be gone and still be the same episode (no second push when it comes back inside this)
 const REARM = { official: 24 * 3600e3, lightning: 30 * 60e3, "lightning-near": 30 * 60e3, rain: 3 * 3600e3, radar: 3 * 3600e3, soon: 3 * 3600e3, fog: 2 * 3600e3, wintry: 2 * 3600e3, heat: 6 * 3600e3, river: 12 * 3600e3, nearwarn: 6 * 3600e3, next: 12 * 3600e3, daily: 24 * 3600e3 };
 const KEEP = 24 * 3600e3;   // a told story stays in the ledger this long past its end
@@ -107,13 +108,13 @@ export function decide(S, L, now, send, opts){
   // 3) the budget, then one push for everything that fires together (lightning keeps its own updating line)
   const mark = (s) => { L.told[s.key] = { kind: s.kind, lvl: s.lvl, det: s.det, at: now, seen: now, ended: 0, short: s.short }; };
   const free = (s) => s.lvl === 2 || s.kind === "official" || s.kind === "lightning" || s.kind === "lightning-near";
-  const bundle = [];
+  const bundle = [], over = L.day.n >= budget;   // the safety net: counted per push below, so a bundle of three HEADS UPs is one
   for (const s of go) { mark(s);
     if (!on(settingOf(s))) { folded.push({ key: s.key, why: "off" }); continue; }
-    if (!free(s)) { if (L.day.n >= budget) { folded.push({ key: s.key, why: "budget", title: s.title, body: s.body }); continue; } L.day.n++; }
+    if (!free(s) && over) { folded.push({ key: s.key, why: "budget", title: s.title, body: s.body }); continue; }
     if (s.kind === "lightning" || s.kind === "lightning-near") { send(s.title, s.body, s.tag, s.target, { keys: [s.key], kind: s.kind }); sent.push({ title: s.title, body: s.body, tag: s.tag, keys: [s.key] }); }
     else bundle.push(s); }
-  if (bundle.length) { bundle.sort((a, b) => b.lvl - a.lvl || rankKind(a) - rankKind(b)); const lead = bundle[0], rest = bundle.slice(1);
+  if (bundle.length) { if (bundle.some((s) => !free(s))) L.day.n++; bundle.sort((a, b) => b.lvl - a.lvl || rankKind(a) - rankKind(b)); const lead = bundle[0], rest = bundle.slice(1);
     const body = rest.length ? `${lead.body.replace(/ Tap for (radar|the briefing)\.$/, "")} Also: ${rest.map((r) => r.short).join("; ")}.`.slice(0, 180) : lead.body;
     send(lead.title, body, lead.tag, lead.target, { keys: bundle.map((s) => s.key), kind: lead.kind }); sent.push({ title: lead.title, body, tag: lead.tag, keys: bundle.map((s) => s.key) }); }
   return { sent, folded, cleared };

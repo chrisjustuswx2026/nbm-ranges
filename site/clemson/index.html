@@ -60,7 +60,7 @@ window.SDR_ACOVER=function(a){ try{ const g=a&&a.geometry; if(!g) return true; c
   const u=new URL(location.href); u.searchParams.set("place",[(+f.la).toFixed(4),(+f.lo).toFixed(4),encodeURIComponent(f.n||"Current location"),f.st||""].join(",")); location.replace(u.toString()); }catch(e){} })();
 // v54 location switch: ?place=lat,lon,Name,ST views the whole dashboard for another spot (travel, away games)
 (function(){ try{ const q=new URLSearchParams(location.search).get("place"); if(!q) return; const [la,lo,name,st]=q.split(","); if(isFinite(+la)&&isFinite(+lo)) window.__LOC={la:+la,lo:+lo,name:decodeURIComponent(name||"Selected location"),st:(st||"").toUpperCase()}; }catch(e){} })();
-window.goPlace=function(la,lo,name,st){ const u=new URL(location.href); u.searchParams.set("place",[(+la).toFixed(4),(+lo).toFixed(4),encodeURIComponent(name),st||""].join(",")); location.href=u.toString(); };
+window.goPlace=function(la,lo,name,st,keep){ if(!keep){ try{ localStorage.setItem("sdr-follow","0"); }catch(e){} }   /* v486 opening a place by hand ends following; only follow() itself passes keep */ const u=new URL(location.href); u.searchParams.set("place",[(+la).toFixed(4),(+lo).toFixed(4),encodeURIComponent(name),st||""].join(",")); location.href=u.toString(); };
 window.goHome=function(){ const u=new URL(location.href); u.searchParams.delete("place"); location.href=u.toString(); };
 </script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SDR"><link rel="apple-touch-icon" href="./icons/icon-180.png"><meta name="theme-color" content="#0A1428">
@@ -2668,7 +2668,7 @@ body.chan-on .tabs button[data-pane="live"]::before{content:"";position:absolute
   document.addEventListener("click",e=>{ const s=e.target.closest&&e.target.closest('.sw[data-k="hideloc"]'); if(s) setTimeout(()=>window.SDR_NOLOC_SET(pref()),0); });
 })();
 </script><style>html.sdr-noloc .sdrloc,html.sdr-noloc .rring,html.sdr-noloc .ringlbl{display:none!important}</style>
-<script>window.SDR_VER="485";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
+<script>window.SDR_VER="486";</script><script>/* v444: phones pick up a new version on their own. When the app comes back to the screen (and every 30 min), a tiny version file is checked; if it's newer, the page reloads, unless the chat is open or someone is typing. */
 (function(){ let last=0; const chk=()=>{ if(Date.now()-last<5*60e3) return; last=Date.now();
   fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j||!(+j.v>+window.SDR_VER)) return;
     const a=document.activeElement, cw=document.getElementById("chatwrap"); if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||(cw&&!cw.hidden&&getComputedStyle(cw).display!=="none")) return;
@@ -13073,7 +13073,7 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
   function follow(user){ if(Date.now()-lastTry<60e3&&!user) return; lastTry=Date.now(); if(user){ geoMsg="Finding you…"; paint(); }
     fix().then(function(f){ return nearest(f.la,f.lo).then(function(n){ var name=n?n.n:"Current location", st=n?n.st:""; sv(FOL,1); geoMsg="";
         var moved=!LOC||km(LOC.la,LOC.lo,f.la,f.lo)>8||(n&&LOC.name!==n.n&&km(LOC.la,LOC.lo,f.la,f.lo)>3);
-        if(moved){ sv("sdr-follow-at",{la:f.la,lo:f.lo,n:name,st:st}); window.goPlace(f.la,f.lo,name,st); } else { paint(); bar(); } }); })
+        if(moved){ sv("sdr-follow-at",{la:f.la,lo:f.lo,n:name,st:st}); window.goPlace(f.la,f.lo,name,st,true); } else { paint(); bar(); } }); })
     .catch(function(e){ if(e&&e.code===1){ sv(FOL,0); geoMsg="Location is turned off for this site. Turn it on in your phone's settings, then tap again."; } else if(user) geoMsg="Couldn't find you just now. Try again in a moment."; paint(); }); }
   // ---- the menu block
   var ARROW='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3 3 10.5l7.2 2.3 2.3 7.2z"/></svg>', PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="6" r="2.6"/><path d="M12 8.6V17"/><ellipse cx="12" cy="18.5" rx="6" ry="2.2"/></svg>';
@@ -13119,7 +13119,9 @@ body.live-down #live-flag, body.live-down .deskline, body.live-down .lrlive, bod
       else if(ld("sdr-follow-at",null)){ back.textContent="\u2190 Back to your location"; back.onclick=function(e){ e.preventDefault(); sv(FOL,1); follow(true); }; }
       else { back.textContent="\u2190 "+hn; back.onclick=function(e){ e.preventDefault(); sv(FOL,0); window.goHome(); }; } }
     if(!saved({la:LOC.la,lo:LOC.lo})){ var a=document.createElement("a"); a.href="#"; a.className="locsave"; a.textContent="Save"; a.addEventListener("click",function(e){ e.preventDefault(); if(add({la:LOC.la,lo:LOC.lo,n:LOC.name,st:LOC.st})){ a.textContent="Saved"; setTimeout(function(){ a.remove(); },1200); paint(); } else sheet(); }); lb.insertBefore(a,lb.querySelector("a")); } }
-  function start(){ paint(); bar(); var v=document.getElementById("venue"); if(v) v.addEventListener("click",function(){ setTimeout(paint,0); });
+  function start(){ /* v486 an explicit place that is not the followed one was opened by hand or by link: show it, and stop following until asked */
+    try{ if(following()&&LOC){ var fa=ld("sdr-follow-at",null); if(!fa||!isFinite(+fa.la)||!isFinite(+fa.lo)||km(LOC.la,LOC.lo,+fa.la,+fa.lo)>8) sv(FOL,0); } }catch(e){}
+    paint(); bar(); var v=document.getElementById("venue"); if(v) v.addEventListener("click",function(){ setTimeout(paint,0); });
     // leaving the followed place by hand (Back to your location) stops the following
     /* v483: on the shared Greenville dashboard, people across the region open to where they are, the first time and
        from then on, until they pick Home or another place: Spartanburg shows Spartanburg, Myrtle Beach shows Myrtle Beach. */
